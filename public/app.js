@@ -14,11 +14,88 @@ const ERR = {
   idle_timeout: 'انتهت الجلسة بسبب عدم النشاط. سجل دخولك تاني', bad_value: 'قيمة غير صحيحة', bad_status: 'حالة غير صحيحة',
 };
 const msg = (e) => { if (e && e.extra && e.message === 'outside_radius') return `أنت بعيد ${e.extra.distance} متر. النطاق المسموح ${e.extra.radius} متر`; return ERR[e && e.message] || 'حصل خطأ. جرب تاني'; };
+// ---------- offline-first plumbing ----------
+// Reads fall back to the last copy saved on the phone. Writes are queued and replayed once
+// there is any connection, each with a stable op id so the server never applies it twice.
+const OQ = 'elbanna_outbox';
+const readQ = () => { try { return JSON.parse(localStorage.getItem(OQ) || '[]'); } catch (e) { return []; } };
+const writeQ = (q) => { try { localStorage.setItem(OQ, JSON.stringify(q)); } catch (e) { } };
+// @simplewebauthn/browser v10 takes the options object directly, v11+ take { optionsJSON }.
+const swaReg = (o) => SimpleWebAuthnBrowser.startRegistration(o).catch((e) => (e && e.name === 'TypeError' ? SimpleWebAuthnBrowser.startRegistration({ optionsJSON: o }) : Promise.reject(e)));
+const swaAuth = (o) => SimpleWebAuthnBrowser.startAuthentication(o).catch((e) => (e && e.name === 'TypeError' ? SimpleWebAuthnBrowser.startAuthentication({ optionsJSON: o }) : Promise.reject(e)));
+const net = reactive({ online: navigator.onLine !== false, pending: readQ().length, syncing: false, queuedAt: 0, cached: false });
+const isQueued = () => Date.now() - net.queuedAt < 1800;
 async function api(path, o = {}) {
-  const r = await fetch('/api' + path, { method: o.method || 'GET', headers: { 'Content-Type': 'application/json', ...(o.poll ? { 'X-Poll': '1' } : {}) }, credentials: 'same-origin', body: o.body ? JSON.stringify(o.body) : undefined });
+  const method = o.method || 'GET';
+  let r;
+  try {
+    r = await fetch('/api' + path, { method, headers: { 'Content-Type': 'application/json', ...(o.poll ? { 'X-Poll': '1' } : {}), ...(o.opId ? { 'X-Op-Id': o.opId } : {}) }, credentials: 'same-origin', body: o.body ? JSON.stringify(o.body) : undefined });
+  } catch (err) {
+    net.online = false;
+    if (method === 'GET') {
+      const c = localStorage.getItem('eb_cache:' + path);
+      if (c) { net.cached = true; try { return JSON.parse(c).d; } catch (e) { } }
+    } else if (!o.noQueue) {
+      const op = { path, method, body: o.body && typeof o.body === 'object' ? { ...o.body, __queued: true } : (o.body || null), opId: o.opId || (Date.now().toString(36) + Math.random().toString(36).slice(2, 8)), at: new Date().toISOString() };
+      const q = readQ(); q.push(op); writeQ(q); net.pending = q.length; net.queuedAt = Date.now();
+      return { queued: true, opId: op.opId };
+    }
+    const e2 = new Error('offline'); e2.offline = true; throw e2;
+  }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(d.error || 'server_error'); e.status = r.status; e.extra = d; throw e; }
+  net.online = true; net.cached = false;
+  if (method === 'GET' && !o.noCache) { try { localStorage.setItem('eb_cache:' + path, JSON.stringify({ t: Date.now(), d })); } catch (e) { } }
   return d;
+}
+// Offline sign-in: only on a device where this user already signed in online. We keep a slow
+// PBKDF2 verifier, never the password. Valid 30 days, 5 tries then a 15 minute lock.
+const OC = 'elbanna_offlogin';
+const OC_DAYS = 30;
+const offlineCred = () => { try { return JSON.parse(localStorage.getItem(OC) || 'null'); } catch (e) { return null; } };
+const pbkdf2 = async (pw, salt) => {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: Uint8Array.from(atob(salt), (c) => c.charCodeAt(0)), iterations: 150000, hash: 'SHA-256' }, key, 256);
+  return btoa(String.fromCharCode(...new Uint8Array(bits)));
+};
+const saveOfflineCred = async (u, pw, user) => {
+  try {
+    const salt = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
+    const v = await pbkdf2(String(pw), salt);
+    localStorage.setItem(OC, JSON.stringify({ u: String(u).trim().toLowerCase(), salt, v, at: Date.now(), fails: 0,
+      user: { id: user.id, username: user.username, displayName: user.displayName, role: user.role, permissions: user.permissions || [], idleMinutes: user.idleMinutes, jobTitle: user.jobTitle, shiftStart: user.shiftStart, shiftEnd: user.shiftEnd, baseSalary: user.baseSalary, leaveBalance: user.leaveBalance } }));
+  } catch (e) { }
+};
+const offlineLogin = async (u, pw) => {
+  const c = offlineCred();
+  const name = String(u || '').trim().toLowerCase();
+  if (!c || c.u !== name) return { ok: false, msg: 'مفيش بيانات محفوظة على الجهاز ده. لازم تسجل دخول مرة والنت شغال' };
+  if (Date.now() - c.at > OC_DAYS * 86400000) return { ok: false, msg: 'البيانات المحفوظة انتهت (' + OC_DAYS + ' يوم). سجل دخول والنت شغال' };
+  if ((c.fails || 0) >= 5 && Date.now() - (c.lockAt || 0) < 900000) return { ok: false, msg: 'محاولات كثيرة. استنى 15 دقيقة وجرب تاني' };
+  const v = await pbkdf2(String(pw || ''), c.salt);
+  if (v !== c.v) { c.fails = (c.fails || 0) + 1; c.lockAt = Date.now(); localStorage.setItem(OC, JSON.stringify(c)); return { ok: false, msg: c.fails >= 5 ? 'محاولات كثيرة. استنى 15 دقيقة' : 'كلمة المرور غير صحيحة (أوفلاين)' }; }
+  c.fails = 0; localStorage.setItem(OC, JSON.stringify(c));
+  return { ok: true, user: c.user };
+};
+let flushing = false;
+async function flushQ() {
+  if (flushing) return 0;
+  let q = readQ(); if (!q.length) { net.pending = 0; return 0; }
+  flushing = true; net.syncing = true; let dropped = 0;
+  for (const op of [...q]) {
+    try {
+      const res = await fetch('/api' + op.path, { method: op.method, headers: { 'Content-Type': 'application/json', 'X-Op-Id': op.opId }, credentials: 'same-origin', body: op.body ? JSON.stringify(op.body) : undefined });
+      if (res.status === 401) break;
+      if (!res.ok) {
+        if (res.status >= 400 && res.status < 500 && res.status !== 429) { q = q.filter((x) => x.opId !== op.opId); writeQ(q); dropped++; continue; }
+        break;
+      }
+      q = q.filter((x) => x.opId !== op.opId); writeQ(q);
+    } catch (e) { break; }
+  }
+  flushing = false; net.syncing = false; net.pending = q.length;
+  if (!q.length) { net.online = true; net.queuedAt = Date.now(); }
+  return dropped;
 }
 const PAGES = {
   home: { t: 'نظرة عامة', i: 'home', m: 'emp' }, attendance: { t: 'الحضور والانصراف', i: 'pin', m: 'emp' }, requests: { t: 'الإجازات والسلف', i: 'calendar', m: 'emp' },
@@ -67,7 +144,7 @@ createApp({
     const moreList = computed(() => modePages.value.filter((k) => !BOTTOM[mode.value].includes(k)).map((k) => ({ k, t: PAGES[k].t, i: PAGES[k].i })).concat(isOwner.value ? [{ k: 'trash', t: 'المحذوفات', i: 'trash' }] : []).concat([{ k: 'settings', t: 'الإعدادات', i: 'sliders' }]));
     const pageTitle = computed(() => (PAGES[page.value] ? PAGES[page.value].t : page.value === 'trash' ? 'المحذوفات' : page.value === 'settings' ? 'الإعدادات' : 'المزيد'));
     const initial = computed(() => (me.value.displayName || '؟').charAt(0));
-    const say = (t) => { toast.value = t; setTimeout(() => { toast.value = ''; }, 2600); };
+    const say = (t) => { toast.value = (isQueued() ? 'أوفلاين — ' : '') + t + (isQueued() ? ' | هتتزامن أول ما النت يرجع' : ''); setTimeout(() => { toast.value = ''; }, 2800); };
     const tz = 'Africa/Cairo';
     const fmtTime = (d) => (d ? new Date(d).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', timeZone: tz }) : '--:--');
     const fmtDT = (d) => new Date(d).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short', timeZone: tz });
@@ -76,9 +153,13 @@ createApp({
     const stColor = (s) => ({ pending: 'warn', approved: 'on', rejected: 'off', received: 'warn', inspected: 'info', repaired: 'on', delivered: 'done', rejected_: 'off' }[s] || '');
 
     // ---------- sound / push ----------
+    const unlockAudio = () => {
+      try { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) { }
+    };
     const beep = () => {
       if (!soundOn.value) return;
-      try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'sine'; o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
+      unlockAudio();
+      try { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'sine'; o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
         g.gain.setValueAtTime(0.0001, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.25, audioCtx.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.5); o.start(); o.stop(audioCtx.currentTime + 0.5);
         setTimeout(() => { try { const o2 = audioCtx.createOscillator(), g2 = audioCtx.createGain(); o2.frequency.value = 1320; o2.connect(g2); g2.connect(audioCtx.destination); g2.gain.setValueAtTime(0.2, audioCtx.currentTime); g2.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.4); o2.start(); o2.stop(audioCtx.currentTime + 0.4); } catch (e) { /* */ } }, 180); } catch (e) { /* no audio */ }
       if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
@@ -97,14 +178,14 @@ createApp({
     };
 
     // ---------- loaders ----------
-    const guard = (e) => { if (e && e.status === 401) { notice.value = e.message === 'idle_timeout' ? ERR.idle_timeout : ''; toLogin(); } else if (e) say(msg(e)); };
+    const guard = (e) => { if (e && e.offline) { say('مفيش نت. التطبيق شغال بالبيانات المحفوظة'); return; } if (e && e.status === 401) { notice.value = e.message === 'idle_timeout' ? ERR.idle_timeout : ''; toLogin(); } else if (e) say(msg(e)); };
     const loadHome = async (poll) => {
       try { home.value = await api(mode.value === 'cus' && can('repairs.view') ? '/home' : '/home', { poll }); const n = home.value.unread || 0; if (lastUnread >= 0 && n > lastUnread) beep(); lastUnread = n; unread.value = n; } catch (e) { if (e.status === 401) guard(e); }
     };
     const L = {
       home: () => loadHome(), cushome: async () => { try { D.cov = await api('/shop-overview'); } catch (e) { guard(e); } },
       team: async () => { const [a, b] = await Promise.all([api('/employees'), D.cat.length ? null : api('/employees/catalog')]); D.emps = a.employees; if (b) D.cat = b.groups; },
-      attendance: async () => { if (isOwner.value) { const [a, w] = await Promise.all([api('/attendance/day' + (Q.day ? '?day=' + Q.day : '')), api('/attendance/workplace')]); D.att = a; D.wp = w.workplace; } else { const [t, m] = await Promise.all([api('/attendance/today'), api('/attendance/month?month=' + Q.month)]); D.today = t; D.att = m; } },
+      attendance: async () => { if (isOwner.value) { const [a, w] = await Promise.all([api('/attendance/day' + (Q.day ? '?day=' + Q.day : '')), api('/attendance/workplace')]); D.att = a; D.wp = w.workplace; if (w.workplace && w.workplace.radius) Q.radius = w.workplace.radius; } else { const [t, m] = await Promise.all([api('/attendance/today'), api('/attendance/month?month=' + Q.month)]); D.today = t; D.att = m; } },
       requests: async () => { const [a, b] = await Promise.all([api('/leaves'), api('/advances')]); D.leaves = a.leaves; D.balance = a.balance; D.advs = b.advances; },
       reports: async () => { D.reps = (await api('/reports' + (isOwner.value && Q.day ? '?day=' + Q.day : ''))).reports; },
       tasks: async () => { D.tasks = (await api('/tasks')).tasks; if (isOwner.value && !D.emps.length) await L.team(); },
@@ -126,11 +207,13 @@ createApp({
       if (mode.value === 'cus' && !hasCus.value) mode.value = 'emp';
       page.value = mode.value === 'emp' ? 'home' : 'cushome';
       api('/meta').then((m) => { D.meta = m; }).catch(() => {});
-      await Promise.all([loadHome(), load(page.value)]);
+      api('/me/passkeys').then((r) => { D.passkeys = r.passkeys || []; }).catch(() => {});
+      flushQ().then((d) => { if (d) say('فيه ' + d + ' عملية قديمة اترفضت من السيرفر'); }).catch(() => {});
+      try { await Promise.all([loadHome(), load(page.value)]); } catch (e) { }
       clearInterval(timer); timer = setInterval(() => { loadHome(true); if (page.value === 'attendance' && isOwner.value) load('attendance'); }, 8000);
       lastAct = Date.now(); clearInterval(idleTimer); idleTimer = setInterval(idleCheck, 15000);
     };
-    const idleCheck = () => { const lim = (me.value.idleMinutes || 10) * 60000; if (view.value === 'app' && Date.now() - lastAct > lim) { notice.value = ERR.idle_timeout; api('/auth/logout', { method: 'POST' }).catch(() => {}); toLogin(); } };
+    const idleCheck = () => { const lim = (me.value.idleMinutes || 10) * 60000; if (view.value === 'app' && Date.now() - lastAct > lim) { notice.value = ERR.idle_timeout; api('/auth/logout', { method: 'POST', noQueue: true }).catch(() => {}); toLogin(); } };
     const toLogin = () => { clearInterval(timer); clearInterval(idleTimer); me.value = {}; home.value = null; menu.value = false; S.name = null; notifs.show = false; printDoc.value = null; f.username = f.password = ''; view.value = 'login'; };
     const actPing = () => { lastAct = Date.now(); };
     ['click', 'keydown', 'touchstart', 'scroll'].forEach((ev) => window.addEventListener(ev, actPing, { passive: true }));
@@ -138,39 +221,79 @@ createApp({
     // ---------- auth ----------
     const boot = async () => {
       if (location.pathname.startsWith('/t/')) { view.value = 'track'; try { D.track = await api('/track/' + location.pathname.split('/')[2]); } catch (e) { D.track = { error: true }; } return; }
-      try { const d = await api('/auth/me'); await enter(d.user); return; } catch (e) { if (e.message === 'idle_timeout') notice.value = ERR.idle_timeout; }
+      api('/auth/passkey/exists', { noQueue: true }).then((r) => { hasPk.value = !!r.exists && !!window.SimpleWebAuthnBrowser; }).catch(() => { });
+      try { const d = await api('/auth/me'); const c = offlineCred(); if (c && c.user && c.user.id === d.user.id) { c.at = Date.now(); localStorage.setItem(OC, JSON.stringify(c)); } await enter(d.user); return; } catch (e) { if (e.message === 'idle_timeout') notice.value = ERR.idle_timeout; }
       try { const s = await api('/auth/status'); view.value = s.needsSetup ? 'setup' : 'login'; } catch (e) { view.value = 'login'; }
     };
     const doLogin = async () => {
       err.value = ''; busy.value = true;
-      try { const d = await api('/auth/login', { method: 'POST', body: { username: f.username, password: f.password } }); f.password = ''; await enter(d.user); } catch (e) { err.value = msg(e); }
+      if (!navigator.onLine) {
+        const r = await offlineLogin(f.username, f.password);
+        if (r.ok) { f.password = ''; await enter(r.user); say('دخلت أوفلاين. التعديلات هتتزامن لما النت يرجع'); }
+        else err.value = r.msg;
+        busy.value = false; return;
+      }
+      try { const d = await api('/auth/login', { method: 'POST', noQueue: true, body: { username: f.username, password: f.password } }); await saveOfflineCred(f.username, f.password, d.user); f.password = ''; await enter(d.user); }
+      catch (e) {
+        if (e && e.offline) {
+          const r = await offlineLogin(f.username, f.password);
+          if (r.ok) { f.password = ''; await enter(r.user); say('دخلت أوفلاين. التعديلات هتتزامن لما النت يرجع'); }
+          else err.value = r.msg;
+        } else err.value = msg(e);
+      }
       busy.value = false;
     };
     const doSetup = async () => {
       err.value = ''; if (f.password !== f.password2) { err.value = 'كلمتا المرور غير متطابقتين'; return; }
       busy.value = true;
-      try { const d = await api('/auth/setup', { method: 'POST', body: { username: f.username, password: f.password, displayName: f.displayName } }); f.password = f.password2 = ''; await enter(d.user); say('تم إنشاء حسابك'); } catch (e) { err.value = msg(e); }
+      try { const d = await api('/auth/setup', { method: 'POST', noQueue: true, body: { username: f.username, password: f.password, displayName: f.displayName } }); await saveOfflineCred(f.username, f.password, d.user); f.password = f.password2 = ''; await enter(d.user); say('تم إنشاء حسابك'); } catch (e) { err.value = msg(e); }
       busy.value = false;
     };
-    const logout = async () => { await api('/auth/logout', { method: 'POST' }).catch(() => {}); notice.value = ''; toLogin(); };
+    const logout = async () => { await api('/auth/logout', { method: 'POST', noQueue: true }).catch(() => {}); notice.value = ''; toLogin(); };
     const toggleTheme = () => { light.value = !light.value; document.documentElement.classList.toggle('light', light.value); localStorage.theme = light.value ? 'light' : 'dark'; };
-    const hasPk = ref(localStorage.pk === '1' && !!window.SimpleWebAuthnBrowser);
+    const hasPk = ref(!!window.SimpleWebAuthnBrowser && localStorage.pk === '1');
+    const canOffline = ref(!!offlineCred());
+    const bioOk = () => !!(window.SimpleWebAuthnBrowser && window.PublicKeyCredential);
     const passkeyLogin = async () => {
       err.value = ''; busy.value = true;
       try {
-        const o = await api('/auth/passkey/options', { method: 'POST', body: {} }); const cid = o.cid;
-        const resp = await SimpleWebAuthnBrowser.startAuthentication({ optionsJSON: o });
-        const d = await api('/auth/passkey/verify', { method: 'POST', body: { cid, response: resp } }); await enter(d.user);
+        const o = await api('/auth/passkey/options', { method: 'POST', noQueue: true, body: {} }); const cid = o.cid;
+        const resp = await swaAuth(o);
+        const d = await api('/auth/passkey/verify', { method: 'POST', noQueue: true, body: { cid, response: resp } }); await enter(d.user);
       } catch (e) { err.value = e.name === 'NotAllowedError' ? 'تم إلغاء التحقق بالبصمة' : msg(e); }
       busy.value = false;
     };
     const addPasskey = async () => {
+      if (!bioOk()) { say('المتصفح ده مش بيدعم البصمة. افتح التطبيق من موبايل فيه بصمة مفعّلة'); return; }
+      busy.value = true;
       try {
-        const o = await api('/me/passkeys/options', { method: 'POST', body: {} });
-        const resp = await SimpleWebAuthnBrowser.startRegistration({ optionsJSON: o });
-        await api('/me/passkeys/verify', { method: 'POST', body: { response: resp, name: (navigator.userAgent.match(/\(([^)]+)\)/) || [, 'هذا الجهاز'])[1].slice(0, 30) } });
-        localStorage.pk = '1'; say('تم تفعيل الدخول بالبصمة / الوجه'); load('settings');
-      } catch (e) { say(e.name === 'NotAllowedError' ? 'تم الإلغاء' : (e.status ? msg(e) : 'جهازك لا يدعم الدخول بالبصمة هنا')); }
+        if (navigator.credentials && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
+          const av = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false);
+          if (!av) { say('مفيش بصمة أو وش متسجل على الجهاز ده. سجّلها من إعدادات الموبايل الأول'); busy.value = false; return; }
+        }
+        const o = await api('/me/passkeys/options', { method: 'POST', body: {}, noQueue: true });
+        const resp = await swaReg(o);
+        await api('/me/passkeys/verify', { method: 'POST', body: { response: resp, name: (navigator.userAgent.match(/\(([^)]+)\)/) || [, 'هذا الجهاز'])[1].slice(0, 30) }, noQueue: true });
+        localStorage.pk = '1'; hasPk.value = true; say('تم تفعيل البصمة / الوجه على الجهاز ده'); load('settings');
+      } catch (e) {
+        const nm = e && e.name;
+        say(nm === 'NotAllowedError' ? 'تم إلغاء التحقق بالبصمة'
+          : nm === 'SecurityError' ? 'الجهاز مش مسموح له يستخدم البصمة هنا. جرّب تفتح الموقع من Chrome'
+          : nm === 'InvalidStateError' ? 'البصمة متسجلة قبل كده على الجهاز ده'
+          : (e && e.status ? msg(e) : 'تعذر تفعيل البصمة على الجهاز ده'));
+      }
+      busy.value = false;
+    };
+    // Ask for the fingerprint/face of the signed-in user right now (used before attendance).
+    const bioVerify = async () => {
+      const o = await api('/me/passkeys/assert-options', { method: 'POST', body: {}, noQueue: true });
+      const resp = await swaAuth(o);
+      const r = await api('/me/passkeys/assert-verify', { method: 'POST', body: { cid: o.cid, response: resp }, noQueue: true });
+      return r.bioToken;
+    };
+    const pushTest = async () => {
+      try { const r = await api('/me/push/test', { method: 'POST', body: {}, noQueue: true }); pushState.value = 'تم إرسال إشعار تجريبي (' + r.subs + ' جهاز)'; }
+      catch (e) { pushState.value = e.message === 'push_disabled' ? 'الإشعارات الخارجية مش مفعّلة على السيرفر' : e.message === 'no_subscription' ? 'فعّل إشعارات الخلفية الأول' : 'تعذر الإرسال'; }
     };
     const delPasskey = async (id) => { await api('/me/passkeys/' + id, { method: 'DELETE' }); load('settings'); };
     const changePw = async () => { pw.msg = ''; try { await api('/auth/change-password', { method: 'POST', body: { currentPassword: pw.cur, newPassword: pw.n1 } }); pw.ok = true; pw.msg = 'تم تغيير كلمة المرور'; pw.cur = pw.n1 = ''; } catch (e) { pw.ok = false; pw.msg = msg(e); } };
@@ -194,7 +317,31 @@ createApp({
     // attendance
     const getPos = () => new Promise((ok, no) => { if (!navigator.geolocation) return no(new Error('bad_location')); navigator.geolocation.getCurrentPosition((p) => ok(p.coords), () => no(new Error('bad_location')), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }); });
     const saveWorkplace = async (radius) => { busy.value = true; try { const c = await getPos(); await api('/attendance/workplace', { method: 'PUT', body: { lat: c.latitude, lng: c.longitude, radius } }); say('تم حفظ موقع العمل والنطاق ' + radius + ' متر'); await load('attendance'); } catch (e) { say(msg(e)); } busy.value = false; };
-    const punch = async (kind) => { busy.value = true; try { const c = await getPos(); await api('/attendance/' + kind, { method: 'POST', body: { lat: c.latitude, lng: c.longitude, accuracy: c.accuracy } }); say(kind === 'check-in' ? 'تم تسجيل حضورك' : 'تم تسجيل انصرافك'); await load('attendance'); loadHome(true); } catch (e) { if (e.message === 'report_required') { say(msg(e)); open('report', { done: '', issues: '' }); } else say(msg(e)); } busy.value = false; };
+    const punch = async (kind) => {
+      busy.value = true;
+      try {
+        const c = await getPos();
+        let bioToken = null;
+        if ((D.passkeys || []).length) {
+          try { bioToken = await bioVerify(); }
+          catch (e) {
+            if (e && e.name === 'NotAllowedError') { say('تم إلغاء التحقق بالبصمة'); busy.value = false; return; }
+            if (!(e && e.offline)) { say('تعذر التحقق بالبصمة. جرّب تاني أو سجل من الإعدادات'); busy.value = false; return; }
+            // offline: skip the biometric step, the punch is queued with its real capture time
+          }
+        }
+        const capturedAt = new Date().toISOString();
+        const r = await api('/attendance/' + kind, { method: 'POST', body: { lat: c.latitude, lng: c.longitude, accuracy: c.accuracy, bioToken, capturedAt } });
+        say(r.queued ? (kind === 'check-in' ? 'اتسجل حضورك على الموبايل' : 'اتسجل انصرافك على الموبايل') : (kind === 'check-in' ? 'تم تسجيل حضورك' : 'تم تسجيل انصرافك'));
+        if (r.queued && D.today) { const a = D.today.attendance || (D.today.attendance = {}); if (kind === 'check-in') { a.checkInAt = capturedAt; a.status = a.status || 'present'; } else a.checkOutAt = capturedAt; }
+        await load('attendance'); loadHome(true);
+      } catch (e) {
+        if (e.message === 'report_required') { say(msg(e)); open('report', { done: '', issues: '' }); }
+        else if (e.message === 'biometric_required') say('لازم تأكيد بالبصمة. لو المشكلة مستمرة امسح البصمة من الإعدادات وسجل من جديد');
+        else say(msg(e));
+      }
+      busy.value = false;
+    };
 
     // requests
     const openLeave = () => open('leave', { type: 'annual', fromDay: new Date().toISOString().slice(0, 10), days: 1, reason: '' });
@@ -288,9 +435,17 @@ createApp({
     const closePrint = () => { printDoc.value = null; };
     window.addEventListener('afterprint', () => { /* keep preview open so user can reprint */ });
 
-    onMounted(() => { boot(); if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+    onMounted(() => {
+      boot();
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+      ['pointerdown', 'touchstart', 'keydown', 'click'].forEach((ev) => document.addEventListener(ev, unlockAudio, { passive: true }));
+      window.addEventListener('online', () => { net.online = true; flushQ().then((d) => { if (net.pending === 0) say('رجعت الشبكة. تمت مزامنة التعديلات'); }); });
+      window.addEventListener('offline', () => { net.online = false; });
+      setInterval(() => { if (navigator.onLine && net.pending) flushQ(); }, 25000);
+      setInterval(() => { net.online = navigator.onLine; }, 5000);
+    });
     const doPrint = () => window.print();
-    return { I, doPrint, view, page, mode, menu, busy, err, show, toast, light, me, home, unread, notice, f, pw, D, Q, S, notifs, printDoc, soundOn, pushState, isOwner, can, vis, hasCus, bottom, side, moreList, pageTitle, initial,
+    return { I, doPrint, view, page, mode, menu, busy, err, show, toast, light, me, home, unread, notice, f, pw, D, Q, S, notifs, printDoc, soundOn, pushState, net, flushQ, bioOk, pushTest, canOffline, isOwner, can, vis, hasCus, bottom, side, moreList, pageTitle, initial,
       fmtTime, fmtDT, fmtD, mins, stColor, M, LEAVE, ST, CAT, RST, BRANDS, trkSteps, trkNow, PARTS_SUGGEST, catKeys, hasPk,
       go, setMode, doLogin, doSetup, logout, toggleTheme, passkeyLogin, addPasskey, delPasskey, changePw, setIdle, toggleSound, enablePush, beep,
       open, close, openEmp, togglePerm, saveEmp, toggleActive, resetPw, revoke, saveWorkplace, punch, openLeave, saveLeave, openAdv, saveAdv, decide, openReport, saveReport,

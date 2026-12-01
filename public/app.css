@@ -294,3 +294,13 @@ a.btn{text-decoration:none}.icon-btn.sm{width:36px;height:36px}
 .steps .bar{position:absolute;z-index:0;top:19px;right:10%;left:10%;height:4px;border-radius:4px;background:var(--stroke)}
 .steps .bar i{position:absolute;top:0;right:0;height:100%;border-radius:4px;background:linear-gradient(270deg,#2fe3a0,var(--cyan));box-shadow:0 0 12px rgba(56,225,255,.7);transition:width .6s}
 .trk-foot{text-align:center;color:var(--muted);font-size:13px;line-height:1.9;margin:4px 0 0}
+
+/* offline bar */
+.offbar{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:9px 12px;border-radius:14px;font-size:12.5px;line-height:1.5;
+  background:rgba(255,196,0,.10);border:1px solid rgba(255,196,0,.28);color:#ffd977}
+.offbar.warn{background:rgba(255,90,90,.10);border-color:rgba(255,90,90,.30);color:#ffb3b3}
+.offbar .ic{width:17px;height:17px;flex:none;opacity:.9}
+.offbar span{flex:1}
+.offbar .btn{flex:none}
+html.light .offbar{background:rgba(180,120,0,.10);border-color:rgba(180,120,0,.25);color:#7a5200}
+html.light .offbar.warn{background:rgba(200,40,40,.08);border-color:rgba(200,40,40,.22);color:#a11}

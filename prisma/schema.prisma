@@ -8,26 +8,26 @@ datasource db {
 }
 
 model User {
-  id                 String       @id @default(cuid())
-  username           String       @unique
-  passwordHash       String
-  displayName        String
-  role               String       @default("employee") // owner | employee
-  isActive           Boolean      @default(true)
-  phone              String?
-  jobTitle           String?
-  permissions        String[]     @default([])
-  createdAt          DateTime     @default(now())
-  lastLoginAt        DateTime?
-  shiftStart         String       @default("09:00")
-  shiftEnd           String       @default("17:00")
-  baseSalary         Float        @default(0)
-  leaveBalance       Int          @default(21)
-  idleMinutes        Int          @default(10)
-  sessions           Session[]
-  attendance         Attendance[]
-  passkeys           Passkey[]
-  pushSubs           PushSub[]
+  id           String       @id @default(cuid())
+  username     String       @unique
+  passwordHash String
+  displayName  String
+  role         String       @default("employee") // owner | employee
+  isActive     Boolean      @default(true)
+  phone        String?
+  jobTitle     String?
+  permissions  String[]     @default([])
+  createdAt    DateTime     @default(now())
+  lastLoginAt  DateTime?
+  shiftStart   String       @default("09:00")
+  shiftEnd     String       @default("17:00")
+  baseSalary   Float        @default(0)
+  leaveBalance Int          @default(21)
+  idleMinutes  Int          @default(10)
+  sessions     Session[]
+  attendance   Attendance[]
+  passkeys     Passkey[]
+  pushSubs     PushSub[]
 }
 
 model Session {
@@ -37,27 +37,34 @@ model Session {
   createdAt  DateTime @default(now())
   expiresAt  DateTime
   userAgent  String?
-  lastSeenAt DateTime     @default(now())
+  lastSeenAt DateTime @default(now())
+
   @@index([userId])
 }
 
 model Attendance {
-  id         String    @id @default(cuid())
-  userId     String
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  day        String    // YYYY-MM-DD, Africa/Cairo
-  checkInAt  DateTime?
-  checkOutAt DateTime?
-  status     String    @default("present")
-  lateMinutes Int      @default(0)
-  overtimeMinutes Int  @default(0)
-  workMinutes Int      @default(0)
-  inLat      Float?
-  inLng      Float?
-  inDist     Int?
-  outLat     Float?
-  outLng     Float?
-  outDist    Int?
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day             String // YYYY-MM-DD, Africa/Cairo
+  checkInAt       DateTime?
+  checkOutAt      DateTime?
+  status          String    @default("present")
+  lateMinutes     Int       @default(0)
+  overtimeMinutes Int       @default(0)
+  workMinutes     Int       @default(0)
+  inLat           Float?
+  inLng           Float?
+  inDist          Int?
+  outLat          Float?
+  outLng          Float?
+  outDist         Int?
+  inBio           Boolean   @default(false)
+  outBio          Boolean   @default(false)
+  inCapturedAt    DateTime? // device time when the employee actually tapped (may be before sync)
+  outCapturedAt   DateTime?
+  lateSync        Boolean   @default(false) // arrived from the offline queue, not live
+
   @@unique([userId, day])
 }
 
@@ -70,18 +77,20 @@ model AuditLog {
   entityId  String?
   meta      Json?
   createdAt DateTime @default(now())
+
   @@index([createdAt])
 }
 
 model Notification {
   id        String    @id @default(cuid())
-  toUserId  String?   // null = every owner
+  toUserId  String? // null = every owner
   title     String
   body      String?
   kind      String    @default("info")
   link      String?
   readAt    DateTime?
   createdAt DateTime  @default(now())
+
   @@index([toUserId, createdAt])
 }
 
@@ -92,17 +101,30 @@ model Setting {
 }
 
 model Passkey {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  credId    String   @unique
-  publicKey String
-  counter   Int      @default(0)
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credId     String   @unique
+  publicKey  String
+  counter    Int      @default(0)
   transports String[] @default([])
-  name      String?
-  createdAt DateTime @default(now())
+  name       String?
+  createdAt  DateTime @default(now())
+
   @@index([userId])
 }
+
+model OpLog {
+  id        String   @id @default(cuid())
+  userId    String
+  opId      String
+  status    Int      @default(200)
+  body      Json?
+  createdAt DateTime @default(now())
+
+  @@unique([userId, opId])
+}
+
 model PushSub {
   id        String   @id @default(cuid())
   userId    String
@@ -111,31 +133,36 @@ model PushSub {
   data      Json
   createdAt DateTime @default(now())
 }
+
 model Leave {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   userId    String
-  type      String   // annual | sick | unpaid | other
+  type      String // annual | sick | unpaid | other
   fromDay   String
   days      Int
   reason    String?
-  status    String   @default("pending") // pending | approved | rejected
+  status    String    @default("pending") // pending | approved | rejected
   note      String?
   decidedAt DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
+
   @@index([userId])
 }
+
 model Advance {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   userId    String
   amount    Float
   reason    String?
-  status    String   @default("pending")
+  status    String    @default("pending")
   note      String?
-  month     String?  // YYYY-MM it is deducted from
+  month     String? // YYYY-MM it is deducted from
   decidedAt DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
+
   @@index([userId])
 }
+
 model DailyReport {
   id        String   @id @default(cuid())
   userId    String
@@ -143,64 +170,71 @@ model DailyReport {
   done      String
   issues    String?
   createdAt DateTime @default(now())
+
   @@unique([userId, day])
 }
+
 model Customer {
   deletedAt   DateTime?
   deletedById String?
   deletedBy   String?
-  id        String   @id @default(cuid())
-  no        Int      @unique @default(autoincrement())
-  name      String
-  phone     String
-  category  String   @default("retail") // vip | retail | wholesale | semi
-  address   String?
-  notes     String?
-  createdAt DateTime @default(now())
+  id          String    @id @default(cuid())
+  no          Int       @unique @default(autoincrement())
+  name        String
+  phone       String
+  category    String    @default("retail") // vip | retail | wholesale | semi
+  address     String?
+  notes       String?
+  createdAt   DateTime  @default(now())
+
   @@index([phone])
 }
+
 model Part {
   deletedAt   DateTime?
   deletedById String?
   deletedBy   String?
-  id        String   @id @default(cuid())
-  name      String
-  sku       String?
-  qty       Int      @default(0)
-  minQty    Int      @default(2)
-  cost      Float    @default(0)
-  price     Float    @default(0)
-  createdAt DateTime @default(now())
+  id          String    @id @default(cuid())
+  name        String
+  sku         String?
+  qty         Int       @default(0)
+  minQty      Int       @default(2)
+  cost        Float     @default(0)
+  price       Float     @default(0)
+  createdAt   DateTime  @default(now())
 }
+
 model Repair {
-  deletedAt   DateTime?
-  deletedById String?
-  deletedBy   String?
-  id          String   @id @default(cuid())
-  no          Int      @unique @default(autoincrement())
-  customerId  String
-  brand       String
-  brandOther  String?
-  model       String?
-  imei        String?
-  issue       String
-  accessories String?
-  password    String?
-  estimate    Float    @default(0)
-  laborPrice  Float    @default(0)
-  discount    Float    @default(0)
-  paid        Float    @default(0)
-  status      String   @default("received") // received | inspected | repaired | delivered | rejected
-  warrantyDays Int     @default(0)
-  techId      String?
-  receivedBy  String?
-  token       String   @unique
-  deliveredAt DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  deletedAt    DateTime?
+  deletedById  String?
+  deletedBy    String?
+  id           String    @id @default(cuid())
+  no           Int       @unique @default(autoincrement())
+  customerId   String
+  brand        String
+  brandOther   String?
+  model        String?
+  imei         String?
+  issue        String
+  accessories  String?
+  password     String?
+  estimate     Float     @default(0)
+  laborPrice   Float     @default(0)
+  discount     Float     @default(0)
+  paid         Float     @default(0)
+  status       String    @default("received") // received | inspected | repaired | delivered | rejected
+  warrantyDays Int       @default(0)
+  techId       String?
+  receivedBy   String?
+  token        String    @unique
+  deliveredAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
   @@index([customerId])
   @@index([status])
 }
+
 model RepairEvent {
   id        String   @id @default(cuid())
   repairId  String
@@ -208,33 +242,39 @@ model RepairEvent {
   note      String?
   userName  String?
   createdAt DateTime @default(now())
+
   @@index([repairId])
 }
+
 model RepairPart {
-  id        String   @id @default(cuid())
-  repairId  String
-  partId    String?
-  name      String
-  qty       Int      @default(1)
-  cost      Float    @default(0)
-  price     Float    @default(0)
+  id       String  @id @default(cuid())
+  repairId String
+  partId   String?
+  name     String
+  qty      Int     @default(1)
+  cost     Float   @default(0)
+  price    Float   @default(0)
+
   @@index([repairId])
 }
+
 model Txn {
   deletedAt   DateTime?
   deletedById String?
   deletedBy   String?
-  id        String   @id @default(cuid())
-  type      String   // income | expense
-  amount    Float
-  category  String?
-  note      String?
-  day       String
-  userId    String?
-  userName  String?
-  createdAt DateTime @default(now())
+  id          String    @id @default(cuid())
+  type        String // income | expense
+  amount      Float
+  category    String?
+  note        String?
+  day         String
+  userId      String?
+  userName    String?
+  createdAt   DateTime  @default(now())
+
   @@index([day])
 }
+
 model DayClose {
   day       String   @id
   expected  Float
@@ -244,39 +284,45 @@ model DayClose {
   closedBy  String?
   createdAt DateTime @default(now())
 }
+
 model Custody {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   userId    String
   amount    Float
   note      String?
-  status    String   @default("open") // open | settled
-  createdAt DateTime @default(now())
+  status    String    @default("open") // open | settled
+  createdAt DateTime  @default(now())
   settledAt DateTime?
+
   @@index([userId])
 }
+
 model Task {
   deletedAt   DateTime?
   deletedById String?
   deletedBy   String?
-  id        String   @id @default(cuid())
-  title     String
-  details   String?
-  assignedTo String
-  dueDay    String?
-  status    String   @default("open") // open | done
-  doneAt    DateTime?
-  createdAt DateTime @default(now())
+  id          String    @id @default(cuid())
+  title       String
+  details     String?
+  assignedTo  String
+  dueDay      String?
+  status      String    @default("open") // open | done
+  doneAt      DateTime?
+  createdAt   DateTime  @default(now())
+
   @@index([assignedTo])
 }
+
 model Announcement {
   deletedAt   DateTime?
   deletedById String?
   deletedBy   String?
-  id        String   @id @default(cuid())
-  title     String
-  body      String?
-  createdAt DateTime @default(now())
+  id          String    @id @default(cuid())
+  title       String
+  body        String?
+  createdAt   DateTime  @default(now())
 }
+
 model Rating {
   id        String   @id @default(cuid())
   userId    String
@@ -284,5 +330,6 @@ model Rating {
   score     Int
   note      String?
   createdAt DateTime @default(now())
+
   @@unique([userId, month])
 }

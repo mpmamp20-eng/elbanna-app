@@ -10,7 +10,7 @@
 <title>Al-Banna Electronics Company</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Reem+Kufi:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/app.css?v=11">
+<link rel="stylesheet" href="/app.css?v=12">
 <script>if(localStorage.theme==='light')document.documentElement.classList.add('light')</script>
 </head>
 <body>
@@ -69,7 +69,7 @@
             <circle cx="0" cy="15" r="6" fill="#1b4fd8"/><rect x="-2.5" y="17" width="5" height="14" rx="2.5" fill="#1b4fd8"/>
           </g>
         </svg>
-        <img class="brandlogo lg" src="/icons/logo.png?v=11" alt="Al-Banna Electronics Company">
+        <img class="brandlogo lg" src="/icons/logo.png?v=12" alt="Al-Banna Electronics Company">
         <div class="brandname lg">Al-Banna Electronics Company</div>
         <p>{{ view==='setup' ? 'مرحبًا بك. جهّز حسابك للبدء' : 'أهلًا بك من جديد' }}</p>
       </div>
@@ -83,10 +83,11 @@
           <label class="field"><span class="lead"><svg class="ic" viewBox="0 0 24 24" v-html="I.lock"></svg></span>
             <input v-model="f.password" name="password" :type="show?'text':'password'" placeholder="كلمة المرور" autocomplete="current-password" required>
             <button type="button" class="trail" @click="show=!show" aria-label="إظهار"><svg class="ic" viewBox="0 0 24 24" v-html="show?I.eyeoff:I.eye"></svg></button></label>
+          <p v-if="!net.online" class="notice">{{ canOffline ? 'أوفلاين: ادخل باسم المستخدم وكلمة المرور اللي استخدمتهم قبل كده على الجهاز ده' : 'أوفلاين: مفيش بيانات محفوظة على الجهاز. لازم أول دخول يكون والنت شغال' }}</p>
           <p v-if="notice" class="notice">{{ notice }}</p>
           <p class="err">{{ err }}</p>
           <button class="btn block" :disabled="busy"><span>دخول</span><svg class="ic" viewBox="0 0 24 24" v-html="I.login"></svg></button>
-          <button v-if="hasPk" type="button" class="btn ghost block" style="margin-top:10px" :disabled="busy" @click="passkeyLogin"><svg class="ic" viewBox="0 0 24 24" v-html="I.finger"></svg><span>الدخول بالبصمة / الوجه</span></button>
+          <button v-if="hasPk && net.online" type="button" class="btn ghost block" style="margin-top:10px" :disabled="busy" @click="passkeyLogin"><svg class="ic" viewBox="0 0 24 24" v-html="I.finger"></svg><span>الدخول بالبصمة / الوجه</span></button>
         </template>
         <template v-else>
           <h1>إعداد حساب المالك</h1>
@@ -114,7 +115,7 @@
   <div v-else class="shell">
     <div v-if="menu" class="scrim" @click="menu=false"></div>
     <aside class="side" :class="{open:menu}">
-      <div class="brand"><img class="brandlogo" src="/icons/logo.png?v=11" alt="Al-Banna Electronics Company"><div class="brandname">Al-Banna Electronics Company</div></div>
+      <div class="brand"><img class="brandlogo" src="/icons/logo.png?v=12" alt="Al-Banna Electronics Company"><div class="brandname">Al-Banna Electronics Company</div></div>
       <div v-if="isOwner||hasCus" class="seg side-seg">
         <button :class="{on:mode==='emp'}" @click="setMode('emp')"><svg class="ic" viewBox="0 0 24 24" v-html="I.users"></svg>الموظفين</button>
         <button :class="{on:mode==='cus'}" @click="setMode('cus')"><svg class="ic" viewBox="0 0 24 24" v-html="I.wrench"></svg>العملاء</button>
@@ -130,11 +131,18 @@
     <main class="main">
       <header class="top">
         <button class="icon-btn menu-btn" @click="menu=true" aria-label="القائمة"><svg class="ic" viewBox="0 0 24 24" v-html="I.menu"></svg></button>
-        <img class="toplogo" src="/icons/logo.png?v=11" alt="Al-Banna Electronics Company">
+        <img class="toplogo" src="/icons/logo.png?v=12" alt="Al-Banna Electronics Company">
         <div class="who"><div class="avatar">{{ initial }}</div><div class="nm"><b>{{ me.displayName }}</b><div class="sub2">{{ isOwner?'المالك':(me.jobTitle||'موظف') }}</div></div></div>
         <span style="flex:1"></span>
         <button class="icon-btn" @click="openNotifs" aria-label="الإشعارات"><svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg><span v-if="unread" class="dot">{{ unread>9?'9+':unread }}</span></button>
       </header>
+      <div v-if="!net.online || net.pending || net.cached" class="offbar" :class="{warn:!net.online}">
+        <svg class="ic" viewBox="0 0 24 24" v-html="I.cloud"></svg>
+        <span v-if="!net.online">أوفلاين — بتشوف آخر بيانات محفوظة. أي تسجيل بيتحفظ على الموبايل</span>
+        <span v-else-if="net.pending">فيه {{ net.pending }} عملية مستنية تتزامن</span>
+        <span v-else>آخر بيانات محفوظة من وقت قريب</span>
+        <button v-if="net.online&&net.pending" class="btn sm" :disabled="net.syncing" @click="flushQ()">{{ net.syncing?'بيزامن...':'زامن الآن' }}</button>
+      </div>
       <div v-if="isOwner||hasCus" class="seg top-seg">
         <button :class="{on:mode==='emp'}" @click="setMode('emp')"><svg class="ic" viewBox="0 0 24 24" v-html="I.users"></svg>قسم الموظفين</button>
         <button :class="{on:mode==='cus'}" @click="setMode('cus')"><svg class="ic" viewBox="0 0 24 24" v-html="I.wrench"></svg>قسم العملاء</button>
@@ -188,13 +196,19 @@
           <div class="glass card">
             <b>موقع العمل والنطاق المسموح</b>
             <p class="sub2" style="margin:6px 0 10px">{{ D.wp ? 'محفوظ. النطاق ' + D.wp.radius + ' متر' : 'لسه مش محفوظ. افتح الصفحة وانت في المحل واضغط حفظ' }}</p>
-            <div class="row"><button class="btn sm" :disabled="busy" @click="saveWorkplace(100)"><svg class="ic" viewBox="0 0 24 24" v-html="I.pin"></svg>حفظ موقعي الحالي: 100 متر</button><button class="btn sm ghost" :disabled="busy" @click="saveWorkplace(120)">120 متر</button></div>
+            <div class="row">
+              <input class="inp sm" type="number" inputmode="numeric" min="30" max="2000" step="10" v-model.number="Q.radius" style="max-width:110px">
+              <span class="sub2">متر</span>
+              <button class="btn sm" :disabled="busy" @click="saveWorkplace(Q.radius||100)"><svg class="ic" viewBox="0 0 24 24" v-html="I.pin"></svg>احفظ موقعي الحالي بالنطاق ده</button>
+            </div>
+            <p class="hint" style="margin:8px 0 0">افتح الصفحة وانت واقف في المحل، اكتب النطاق اللي يناسبك (30 إلى 2000 متر) واضغط حفظ.</p>
           </div>
           <div v-if="D.att" class="list">
             <div v-for="r in D.att.rows" :key="r.userId" class="glass card">
               <div class="row2"><div><b>{{ r.name }}</b><div class="sub2">{{ r.jobTitle||'موظف' }} | الوردية {{ r.shift }}</div></div>
                 <span class="chip" :class="r.onLeave?'info':r.checkInAt?(r.lateMinutes?'warn':'on'):'off'">{{ r.onLeave?'في إجازة':r.checkInAt?(r.lateMinutes?'متأخر '+r.lateMinutes+' د':'حاضر'):'لم يحضر' }}</span></div>
               <div v-if="r.checkInAt" class="meta"><span>حضور {{ fmtTime(r.checkInAt) }}</span><span v-if="r.checkOutAt">انصراف {{ fmtTime(r.checkOutAt) }}</span><span v-if="r.overtimeMinutes">إضافي {{ r.overtimeMinutes }} د</span><span>{{ r.reportDone?'التقرير تم':'التقرير لم يُكتب' }}</span></div>
+              <div v-if="r.lateSync||r.inBio||r.outBio" class="meta"><span v-if="r.lateSync" class="chip warn">اتزامن متأخر</span><span v-if="r.inBio" class="chip on">حضور بالبصمة</span><span v-else class="chip off">حضور بدون بصمة</span><span v-if="r.checkOutAt&&r.outBio" class="chip on">انصراف بالبصمة</span></div>
             </div>
           </div>
         </template>
@@ -380,8 +394,11 @@
           <p class="hint" style="margin:0 0 10px">لو التطبيق فضل بدون استخدام المدة دي، أول ضغطة هترجعك لشاشة الدخول.</p>
           <div class="set-row"><span>الدخول بالبصمة / الوجه</span><button class="btn sm" @click="addPasskey"><svg class="ic" viewBox="0 0 24 24" v-html="I.finger"></svg>تفعيل على هذا الجهاز</button></div>
           <div v-for="p in D.passkeys" :key="p.id" class="set-row"><span class="sub2">{{ p.name }} | {{ fmtD(p.createdAt) }}</span><button class="btn sm ghost" @click="delPasskey(p.id)">إزالة</button></div>
+          <p class="hint" style="margin:8px 0 0">لما تفعّل البصمة على جهازك، تسجيل الحضور والانصراف هيطلب منك بصمة/وش للتأكد إنك أنت اللي بتسجل.</p>
           <div class="set-row"><span>إشعارات الخلفية على الموبايل</span><button class="btn sm ghost" @click="enablePush"><svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg>تفعيل</button></div>
+          <div class="set-row"><span>اختبار الإشعارات</span><button class="btn sm ghost" @click="pushTest"><svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg>جرّب إشعار</button></div>
           <p v-if="pushState" class="hint">{{ pushState }}</p>
+          <p class="hint">صوت الإشعار جوه التطبيق بيشتغل بعد أول لمسة للتطبيق (شرط من المتصفح). والإشعار والتطبيق مقفول بيجي من نظام الموبايل، فصوته بيتبع إعدادات الإشعارات في الموبايل.</p>
         </div>
         <h3 class="sec">تغيير كلمة المرور</h3>
         <form class="glass card" @submit.prevent="changePw" autocomplete="off">
@@ -661,10 +678,10 @@
     <div v-if="toast" class="toast">{{ toast }}</div>
   </div>
 </div>
-<script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="https://unpkg.com/@simplewebauthn/browser@10.0.0/dist/bundle/index.umd.min.js"></script>
-<script src="/icons.js?v=11"></script>
-<script src="/app.js?v=11"></script>
+<script src="/vendor/vue.global.prod.js?v=12"></script>
+<script src="/vendor/qrcode.js?v=12"></script>
+<script src="/vendor/simplewebauthn.js?v=12"></script>
+<script src="/icons.js?v=12"></script>
+<script src="/app.js?v=12"></script>
 </body>
 </html>

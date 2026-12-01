@@ -262,7 +262,8 @@ createApp({
     window.addEventListener('afterprint', () => { /* keep preview open so user can reprint */ });
 
     onMounted(() => { boot(); if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); });
-    return { view, page, mode, menu, busy, err, show, toast, light, me, home, unread, notice, f, pw, D, Q, S, notifs, printDoc, soundOn, pushState, isOwner, can, vis, hasCus, bottom, side, moreList, pageTitle, initial,
+    const doPrint = () => window.print();
+    return { I, doPrint, view, page, mode, menu, busy, err, show, toast, light, me, home, unread, notice, f, pw, D, Q, S, notifs, printDoc, soundOn, pushState, isOwner, can, vis, hasCus, bottom, side, moreList, pageTitle, initial,
       fmtTime, fmtDT, fmtD, mins, stColor, M, LEAVE, ST, CAT, RST, BRANDS, catKeys, hasPk,
       go, setMode, doLogin, doSetup, logout, toggleTheme, passkeyLogin, addPasskey, delPasskey, changePw, setIdle, toggleSound, enablePush, beep,
       open, close, openEmp, togglePerm, saveEmp, toggleActive, resetPw, revoke, saveWorkplace, punch, openLeave, saveLeave, openAdv, saveAdv, decide, openReport, saveReport,

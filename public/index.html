@@ -7,7 +7,7 @@
 <title>البنا</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Reem+Kufi:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/app.css?v=3">
+<link rel="stylesheet" href="/app.css?v=4">
 <script>if(localStorage.theme==='light')document.documentElement.classList.add('light')</script>
 </head>
 <body>
@@ -17,6 +17,20 @@
 
   <!-- ===== first run: owner creates his own account ===== -->
   <!-- ===== login ===== -->
+  <!-- public tracking page (customer scans the receipt QR) -->
+  <div v-else-if="view==='track'" class="auth"><div class="track glass">
+    <div class="wordmark" style="font-size:44px;text-align:center">البنا</div>
+    <div v-if="!D.track" class="empty">جاري التحميل…</div>
+    <div v-else-if="D.track.error" class="empty">الرابط غير صحيح</div>
+    <template v-else>
+      <h2 style="text-align:center;margin:8px 0">أمر صيانة رقم <span class="big-no">{{ D.track.no }}</span></h2>
+      <p style="text-align:center;margin:0 0 14px;color:var(--muted)">{{ D.track.device }}</p>
+      <div class="chip big" :class="stColor(D.track.status)" style="display:block;text-align:center;margin:0 auto 16px;max-width:240px">{{ D.track.statusLabel }}</div>
+      <div v-for="e in D.track.events" :key="e.at" class="tl"><i></i><div><b>{{ e.label }}</b><small>{{ fmtDT(e.at) }}</small></div></div>
+      <p v-if="D.track.warrantyDays&&D.track.status==='delivered'" style="text-align:center;color:var(--muted)">الضمان {{ D.track.warrantyDays }} يوم من تاريخ التسليم</p>
+      <p style="text-align:center;margin-top:16px;color:var(--muted)">{{ D.track.shop }}<span v-if="D.track.shopPhone"> | {{ D.track.shopPhone }}</span></p>
+    </template></div></div>
+
   <div v-else-if="view==='login'||view==='setup'" class="auth">
     <div class="auth-wrap">
       <div class="auth-art">
@@ -50,8 +64,10 @@
           <label class="field"><span class="lead"><svg class="ic" viewBox="0 0 24 24" v-html="I.lock"></svg></span>
             <input v-model="f.password" name="password" :type="show?'text':'password'" placeholder="كلمة المرور" autocomplete="current-password" required>
             <button type="button" class="trail" @click="show=!show" aria-label="إظهار"><svg class="ic" viewBox="0 0 24 24" v-html="show?I.eyeoff:I.eye"></svg></button></label>
+          <p v-if="notice" class="notice">{{ notice }}</p>
           <p class="err">{{ err }}</p>
           <button class="btn block" :disabled="busy"><span>دخول</span><svg class="ic" viewBox="0 0 24 24" v-html="I.login"></svg></button>
+          <button v-if="hasPk" type="button" class="btn ghost block" style="margin-top:10px" :disabled="busy" @click="passkeyLogin"><svg class="ic" viewBox="0 0 24 24" v-html="I.finger"></svg><span>الدخول بالبصمة / الوجه</span></button>
         </template>
         <template v-else>
           <h1>إعداد حساب المالك</h1>
@@ -80,8 +96,12 @@
     <div v-if="menu" class="scrim" @click="menu=false"></div>
     <aside class="side" :class="{open:menu}">
       <div class="brand"><div class="wordmark">البنا</div></div>
+      <div v-if="isOwner||hasCus" class="seg side-seg">
+        <button :class="{on:mode==='emp'}" @click="setMode('emp')"><svg class="ic" viewBox="0 0 24 24" v-html="I.users"></svg>الموظفين</button>
+        <button :class="{on:mode==='cus'}" @click="setMode('cus')"><svg class="ic" viewBox="0 0 24 24" v-html="I.wrench"></svg>العملاء</button>
+      </div>
       <nav>
-        <button v-for="n in nav" :key="n.k" class="nav-i" :class="{on:page===n.k}" @click="go(n.k)"><svg class="ic" viewBox="0 0 24 24" v-html="I[n.i]"></svg><span>{{ n.t }}</span></button>
+        <button v-for="n in side" :key="n.k" class="nav-i" :class="{on:page===n.k}" @click="go(n.k)"><svg class="ic" viewBox="0 0 24 24" v-html="I[n.i]"></svg><span>{{ n.t }}</span></button>
       </nav>
       <div class="grow"></div>
       <button class="nav-i" @click="toggleTheme"><svg class="ic" viewBox="0 0 24 24" v-html="light?I.moon:I.sun"></svg><span>{{ light?'الوضع الداكن':'الوضع الفاتح' }}</span></button>
@@ -91,76 +111,251 @@
     <main class="main">
       <header class="top">
         <button class="icon-btn menu-btn" @click="menu=true" aria-label="القائمة"><svg class="ic" viewBox="0 0 24 24" v-html="I.menu"></svg></button>
-        <div class="who"><div class="avatar">{{ initial }}</div><div class="nm"><b>{{ me.displayName }}</b><div style="font-size:12px;color:var(--muted)">{{ me.role==='owner'?'المالك':(me.jobTitle||'موظف') }}</div></div></div>
+        <div class="who"><div class="avatar">{{ initial }}</div><div class="nm"><b>{{ me.displayName }}</b><div class="sub2">{{ isOwner?'المالك':(me.jobTitle||'موظف') }}</div></div></div>
         <span style="flex:1"></span>
         <button class="icon-btn" @click="openNotifs" aria-label="الإشعارات"><svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg><span v-if="unread" class="dot">{{ unread>9?'9+':unread }}</span></button>
       </header>
+      <div v-if="isOwner||hasCus" class="seg top-seg">
+        <button :class="{on:mode==='emp'}" @click="setMode('emp')"><svg class="ic" viewBox="0 0 24 24" v-html="I.users"></svg>قسم الموظفين</button>
+        <button :class="{on:mode==='cus'}" @click="setMode('cus')"><svg class="ic" viewBox="0 0 24 24" v-html="I.wrench"></svg>قسم العملاء</button>
+      </div>
 
-      <!-- home -->
+      <!-- ============ EMPLOYEES: overview ============ -->
       <section v-if="page==='home'">
-        <div class="glass welcome">
-          <div>
-            <h2>مرحبًا بك<br>{{ me.displayName }}</h2>
-            <div class="status"><i></i>متصل الآن</div>
-          </div>
-          <svg class="spark" viewBox="0 0 160 90" aria-hidden="true"><defs><linearGradient id="spl" x1="0" x2="1"><stop offset="0" stop-color="#2b8bff"/><stop offset="1" stop-color="#38e1ff"/></linearGradient></defs>
-            <g fill="url(#spl)" opacity=".9"><rect x="8" y="58" width="18" height="26" rx="5"/><rect x="40" y="44" width="18" height="40" rx="5"/><rect x="72" y="50" width="18" height="34" rx="5"/><rect x="104" y="28" width="18" height="56" rx="5"/></g>
-            <path d="M6 48 L48 34 L82 40 L132 8" fill="none" stroke="#38e1ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M122 6 L134 7 L131 19" fill="none" stroke="#38e1ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </div>
+        <div class="glass welcome"><div><h2>مرحبًا بك<br>{{ me.displayName }}</h2><div class="status"><i></i>قسم الموظفين</div></div>
+          <svg class="spark" viewBox="0 0 160 90" aria-hidden="true"><defs><linearGradient id="spl" x1="0" x2="1"><stop offset="0" stop-color="#2b8bff"/><stop offset="1" stop-color="#38e1ff"/></linearGradient></defs><g fill="url(#spl)" opacity=".9"><rect x="8" y="58" width="18" height="26" rx="5"/><rect x="40" y="44" width="18" height="40" rx="5"/><rect x="72" y="50" width="18" height="34" rx="5"/><rect x="104" y="28" width="18" height="56" rx="5"/></g><path d="M6 48 L48 34 L82 40 L132 8" fill="none" stroke="#38e1ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M122 6 L134 7 L131 19" fill="none" stroke="#38e1ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
         <div v-if="!home" class="empty">جاري التحميل…</div>
         <template v-else-if="home.role==='owner'">
           <div class="kpis">
             <div class="kpi k-purple"><svg class="ic" viewBox="0 0 24 24" v-html="I.users"></svg><div class="n">{{ home.total }}</div><div class="t">إجمالي الموظفين</div></div>
             <div class="kpi k-green"><svg class="ic" viewBox="0 0 24 24" v-html="I.check"></svg><div class="n">{{ home.present }}</div><div class="t">حضروا اليوم</div></div>
-            <div class="kpi k-orange"><svg class="ic" viewBox="0 0 24 24" v-html="I.clock"></svg><div class="n">{{ home.absent }}</div><div class="t">لم يسجلوا حضور</div></div>
-            <div class="kpi k-blue"><svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg><div class="n">{{ home.unread }}</div><div class="t">إشعارات جديدة</div></div>
+            <div class="kpi k-orange"><svg class="ic" viewBox="0 0 24 24" v-html="I.clock"></svg><div class="n">{{ home.absent }}</div><div class="t">لم يحضروا بعد</div></div>
+            <div class="kpi k-blue"><svg class="ic" viewBox="0 0 24 24" v-html="I.calendar"></svg><div class="n">{{ home.pendingLeaves+home.pendingAdvances }}</div><div class="t">طلبات تنتظر موافقتك</div></div>
+          </div>
+          <div class="mini">
+            <span>متأخرون: <b>{{ home.late }}</b></span><span>في إجازة: <b>{{ home.onLeave }}</b></span><span>تقارير اليوم: <b>{{ home.reports }}</b></span><span v-if="home.reportsMissing" class="warn-t">تقارير ناقصة: <b>{{ home.reportsMissing }}</b></span><span>مهام مفتوحة: <b>{{ home.openTasks }}</b></span>
           </div>
           <h3 class="sec">اختصارات</h3>
           <div class="tiles">
             <button class="glass tile" @click="openEmp(null)"><svg class="ic" viewBox="0 0 24 24" v-html="I.userplus"></svg>إضافة موظف</button>
-            <button class="glass tile" @click="go('employees')"><svg class="ic" viewBox="0 0 24 24" v-html="I.users"></svg>الموظفون</button>
-            <button class="glass tile" @click="openNotifs"><svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg>الإشعارات</button>
-            <button class="glass tile" @click="go('settings')"><svg class="ic" viewBox="0 0 24 24" v-html="I.sliders"></svg>الإعدادات</button>
+            <button class="glass tile" @click="go('attendance')"><svg class="ic" viewBox="0 0 24 24" v-html="I.pin"></svg>الحضور اليوم</button>
+            <button class="glass tile" @click="go('requests')"><svg class="ic" viewBox="0 0 24 24" v-html="I.calendar"></svg>الإجازات والسلف</button>
+            <button class="glass tile" @click="go('payroll')"><svg class="ic" viewBox="0 0 24 24" v-html="I.wallet"></svg>المرتبات</button>
           </div>
         </template>
         <template v-else>
           <div class="kpis">
-            <div class="kpi k-green"><svg class="ic" viewBox="0 0 24 24" v-html="I.check"></svg><div class="n">{{ home.checkInAt?'✓':'—' }}</div><div class="t">{{ home.checkInAt?'تم تسجيل الحضور':'لم تسجل حضور' }}</div></div>
-            <div class="kpi k-blue"><svg class="ic" viewBox="0 0 24 24" v-html="I.clock"></svg><div class="n" style="font-size:28px">{{ home.checkInAt?fmtTime(home.checkInAt):'--:--' }}</div><div class="t">وقت الحضور</div></div>
-            <div class="kpi k-orange"><svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg><div class="n">{{ home.unread }}</div><div class="t">إشعارات جديدة</div></div>
-            <div class="kpi k-purple"><svg class="ic" viewBox="0 0 24 24" v-html="I.shield"></svg><div class="n">{{ home.permCount }}</div><div class="t">صلاحياتي</div></div>
+            <div class="kpi k-green"><svg class="ic" viewBox="0 0 24 24" v-html="I.check"></svg><div class="n" style="font-size:26px">{{ home.checkInAt?(home.checkOutAt?'انصرفت':'حاضر'):'—' }}</div><div class="t">{{ home.checkInAt?'تم تسجيل الحضور':'لم تسجل حضور' }}</div></div>
+            <div class="kpi k-blue"><svg class="ic" viewBox="0 0 24 24" v-html="I.clock"></svg><div class="n" style="font-size:28px">{{ fmtTime(home.checkInAt) }}</div><div class="t">وقت الحضور</div></div>
+            <div class="kpi k-orange"><svg class="ic" viewBox="0 0 24 24" v-html="I.clip"></svg><div class="n">{{ home.openTasks }}</div><div class="t">مهام مفتوحة</div></div>
+            <div class="kpi k-purple"><svg class="ic" viewBox="0 0 24 24" v-html="I.calendar"></svg><div class="n">{{ home.leaveBalance }}</div><div class="t">رصيد الإجازات (يوم)</div></div>
           </div>
+          <div v-if="can('reports.daily')&&home.checkInAt&&!home.reportDone" class="glass card alert-c" @click="openReport"><b>التقرير اليومي مطلوب</b><div class="sub2">لازم تكتبه قبل تسجيل الانصراف. اضغط هنا</div></div>
           <h3 class="sec">اختصارات</h3>
           <div class="tiles">
-            <button class="glass tile" @click="openNotifs"><svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg>الإشعارات</button>
-            <button class="glass tile" @click="go('settings')"><svg class="ic" viewBox="0 0 24 24" v-html="I.sliders"></svg>الإعدادات</button>
+            <button v-if="vis('attendance')" class="glass tile" @click="go('attendance')"><svg class="ic" viewBox="0 0 24 24" v-html="I.pin"></svg>الحضور والانصراف</button>
+            <button v-if="vis('requests')" class="glass tile" @click="go('requests')"><svg class="ic" viewBox="0 0 24 24" v-html="I.calendar"></svg>إجازة / سلفة</button>
+            <button v-if="vis('tasks')" class="glass tile" @click="go('tasks')"><svg class="ic" viewBox="0 0 24 24" v-html="I.clip"></svg>مهامي</button>
+            <button v-if="vis('reports')" class="glass tile" @click="openReport"><svg class="ic" viewBox="0 0 24 24" v-html="I.file"></svg>التقرير اليومي</button>
           </div>
         </template>
       </section>
 
-      <!-- employees (owner) -->
-      <section v-else-if="page==='employees'">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
-          <h2 style="margin:0;font-size:24px">الموظفون</h2>
-          <button class="btn sm" @click="openEmp(null)"><svg class="ic" viewBox="0 0 24 24" v-html="I.plus"></svg>موظف جديد</button>
-        </div>
-        <div v-if="!emps.length" class="glass empty">لسه مفيش موظفين. اضغط "موظف جديد" وحدد اسم المستخدم وكلمة المرور والصلاحيات.</div>
-        <div class="list">
-          <div v-for="e in emps" :key="e.id" class="glass card" @click="openEmp(e)" style="cursor:pointer">
-            <div class="emp-h"><div class="avatar">{{ e.displayName.charAt(0) }}</div>
-              <div style="flex:1;min-width:0"><b>{{ e.displayName }}</b><div class="u">@{{ e.username }}</div></div>
-              <span class="chip" :class="e.isActive?'on':'off'">{{ e.isActive?'فعّال':'موقوف' }}</span></div>
-            <div class="meta"><span v-if="e.jobTitle">{{ e.jobTitle }}</span><span v-if="e.phone" dir="ltr">{{ e.phone }}</span><span>{{ e.permissions.length }} صلاحية</span></div>
+      <!-- ============ attendance ============ -->
+      <section v-else-if="page==='attendance'">
+        <template v-if="isOwner">
+          <div class="head"><h2>حضور اليوم</h2><div class="acts"><input type="date" class="inp sm" v-model="Q.day" @change="load('attendance')"><button class="btn sm ghost" @click="printAttendance"><svg class="ic" viewBox="0 0 24 24" v-html="I.print"></svg>طباعة</button><button class="btn sm ghost" @click="download('/export/attendance?month='+(Q.day||'').slice(0,7))"><svg class="ic" viewBox="0 0 24 24" v-html="I.download"></svg>Excel</button></div></div>
+          <div class="glass card">
+            <b>موقع العمل والنطاق المسموح</b>
+            <p class="sub2" style="margin:6px 0 10px">{{ D.wp ? 'محفوظ. النطاق ' + D.wp.radius + ' متر' : 'لسه مش محفوظ. افتح الصفحة وانت في المحل واضغط حفظ' }}</p>
+            <div class="row"><button class="btn sm" :disabled="busy" @click="saveWorkplace(100)"><svg class="ic" viewBox="0 0 24 24" v-html="I.pin"></svg>حفظ موقعي الحالي: 100 متر</button><button class="btn sm ghost" :disabled="busy" @click="saveWorkplace(120)">120 متر</button></div>
           </div>
-        </div>
+          <div v-if="D.att" class="list">
+            <div v-for="r in D.att.rows" :key="r.userId" class="glass card">
+              <div class="row2"><div><b>{{ r.name }}</b><div class="sub2">{{ r.jobTitle||'موظف' }} | الوردية {{ r.shift }}</div></div>
+                <span class="chip" :class="r.onLeave?'info':r.checkInAt?(r.lateMinutes?'warn':'on'):'off'">{{ r.onLeave?'في إجازة':r.checkInAt?(r.lateMinutes?'متأخر '+r.lateMinutes+' د':'حاضر'):'لم يحضر' }}</span></div>
+              <div v-if="r.checkInAt" class="meta"><span>حضور {{ fmtTime(r.checkInAt) }}</span><span v-if="r.checkOutAt">انصراف {{ fmtTime(r.checkOutAt) }}</span><span v-if="r.overtimeMinutes">إضافي {{ r.overtimeMinutes }} د</span><span>{{ r.reportDone?'التقرير تم':'التقرير لم يُكتب' }}</span></div>
+            </div>
+          </div>
+        </template>
+        <template v-else-if="D.today">
+          <h2 class="h2">الحضور والانصراف</h2>
+          <div class="glass card center">
+            <p class="sub2">الوردية {{ D.today.shift.start }} إلى {{ D.today.shift.end }}</p>
+            <div class="big-time">{{ D.today.attendance&&D.today.attendance.checkInAt ? fmtTime(D.today.attendance.checkInAt) : '--:--' }}</div>
+            <p class="sub2">{{ !D.today.workplaceSet?'المالك لسه ما حدّدش موقع العمل': D.today.attendance&&D.today.attendance.checkOutAt?'تم الانصراف '+fmtTime(D.today.attendance.checkOutAt): D.today.attendance&&D.today.attendance.checkInAt?'تم تسجيل الحضور'+(D.today.attendance.lateMinutes?' (متأخر '+D.today.attendance.lateMinutes+' د)':''):'لم تسجل حضورك بعد' }}</p>
+            <button v-if="!(D.today.attendance&&D.today.attendance.checkInAt)" class="btn block" :disabled="busy||!D.today.workplaceSet" @click="punch('check-in')"><svg class="ic" viewBox="0 0 24 24" v-html="I.pin"></svg>تسجيل الحضور</button>
+            <button v-else-if="!D.today.attendance.checkOutAt" class="btn block" :disabled="busy" @click="punch('check-out')"><svg class="ic" viewBox="0 0 24 24" v-html="I.logout"></svg>تسجيل الانصراف</button>
+            <p class="hint">بيتم التحقق من موقعك. لازم تكون داخل نطاق المحل ({{ D.today.radius||'--' }} متر).</p>
+            <button v-if="can('reports.daily')&&!D.today.reportDone" class="btn ghost block" @click="openReport"><svg class="ic" viewBox="0 0 24 24" v-html="I.file"></svg>اكتب التقرير اليومي</button>
+            <p v-else-if="can('reports.daily')" class="ok-msg">تم إرسال تقرير اليوم</p>
+          </div>
+          <h3 class="sec">سجل الشهر</h3>
+          <div class="list"><div v-for="r in (D.att&&D.att.rows||[])" :key="r.id" class="glass card"><div class="row2"><b>{{ r.day }}</b><span class="chip" :class="r.lateMinutes?'warn':'on'">{{ r.lateMinutes?'متأخر '+r.lateMinutes+' د':'في الميعاد' }}</span></div><div class="meta"><span>حضور {{ fmtTime(r.checkInAt) }}</span><span v-if="r.checkOutAt">انصراف {{ fmtTime(r.checkOutAt) }}</span><span v-if="r.workMinutes">مدة {{ mins(r.workMinutes) }}</span></div></div></div>
+        </template>
+      </section>
+
+      <!-- ============ leaves & advances ============ -->
+      <section v-else-if="page==='requests'">
+        <div class="head"><h2>الإجازات والسلف</h2><div class="acts"><button v-if="can('leave.request')&&!isOwner" class="btn sm" @click="openLeave"><svg class="ic" viewBox="0 0 24 24" v-html="I.plus"></svg>إجازة</button><button v-if="can('advance.request')&&!isOwner" class="btn sm" @click="openAdv"><svg class="ic" viewBox="0 0 24 24" v-html="I.plus"></svg>سلفة</button></div></div>
+        <p v-if="!isOwner" class="sub2" style="margin:-6px 0 12px">رصيد إجازاتك السنوية: <b>{{ D.balance }}</b> يوم</p>
+        <h3 class="sec">الإجازات</h3>
+        <div v-if="!D.leaves.length" class="glass empty">لا توجد طلبات إجازة</div>
+        <div class="list"><div v-for="l in D.leaves" :key="l.id" class="glass card">
+          <div class="row2"><div><b v-if="isOwner">{{ l.userName }}</b><b v-else>إجازة {{ LEAVE[l.type] }}</b><div class="sub2"><span v-if="isOwner">{{ LEAVE[l.type] }} | </span>{{ l.days }} يوم من {{ l.fromDay }}</div></div><span class="chip" :class="stColor(l.status)">{{ ST[l.status] }}</span></div>
+          <p v-if="l.reason" class="sub2">السبب: {{ l.reason }}</p><p v-if="l.note" class="sub2">ملاحظة المالك: {{ l.note }}</p>
+          <div v-if="isOwner&&l.status==='pending'" class="row"><button class="btn sm" @click="decide('leaves',l.id,'approved')">موافقة</button><button class="btn sm danger" @click="decide('leaves',l.id,'rejected')">رفض</button></div></div></div>
+        <h3 class="sec">السلف</h3>
+        <div v-if="!D.advs.length" class="glass empty">لا توجد طلبات سلفة</div>
+        <div class="list"><div v-for="a in D.advs" :key="a.id" class="glass card">
+          <div class="row2"><div><b v-if="isOwner">{{ a.userName }}</b><b>{{ M(a.amount) }} جنيه</b><div class="sub2">{{ fmtD(a.createdAt) }}{{ a.reason?' | '+a.reason:'' }}</div></div><span class="chip" :class="stColor(a.status)">{{ ST[a.status] }}</span></div>
+          <div v-if="isOwner&&a.status==='pending'" class="row"><button class="btn sm" @click="decide('advances',a.id,'approved')">موافقة (تُخصم من الشهر الحالي)</button><button class="btn sm danger" @click="decide('advances',a.id,'rejected')">رفض</button></div></div></div>
+      </section>
+
+      <!-- ============ team (owner) ============ -->
+      <section v-else-if="page==='team'">
+        <div class="head"><h2>الموظفون</h2><button class="btn sm" @click="openEmp(null)"><svg class="ic" viewBox="0 0 24 24" v-html="I.plus"></svg>موظف جديد</button></div>
+        <div v-if="!D.emps.length" class="glass empty">لسه مفيش موظفين. اضغط "موظف جديد" وحدد اسم المستخدم وكلمة المرور والصلاحيات.</div>
+        <div class="list"><div v-for="e in D.emps" :key="e.id" class="glass card clk" @click="openEmp(e)">
+          <div class="emp-h"><div class="avatar">{{ e.displayName.charAt(0) }}</div><div style="flex:1;min-width:0"><b>{{ e.displayName }}</b><div class="u">@{{ e.username }}</div></div><span class="chip" :class="e.isActive?'on':'off'">{{ e.isActive?'فعّال':'موقوف' }}</span></div>
+          <div class="meta"><span v-if="e.jobTitle">{{ e.jobTitle }}</span><span v-if="e.phone" dir="ltr">{{ e.phone }}</span><span>{{ e.shiftStart }}-{{ e.shiftEnd }}</span><span>{{ e.permissions.length }} صلاحية</span></div></div></div>
+      </section>
+
+      <!-- ============ daily reports ============ -->
+      <section v-else-if="page==='reports'">
+        <div class="head"><h2>التقارير اليومية</h2><div class="acts"><input v-if="isOwner" type="date" class="inp sm" v-model="Q.day" @change="load('reports')"><button v-if="!isOwner&&can('reports.daily')" class="btn sm" @click="openReport"><svg class="ic" viewBox="0 0 24 24" v-html="I.plus"></svg>تقرير اليوم</button></div></div>
+        <div v-if="!D.reps.length" class="glass empty">لا توجد تقارير</div>
+        <div class="list"><div v-for="r in D.reps" :key="r.id" class="glass card"><div class="row2"><b>{{ r.userName||me.displayName }}</b><span class="sub2">{{ r.day }}</span></div><p class="pre">{{ r.done }}</p><p v-if="r.issues" class="pre warn-t">مشاكل: {{ r.issues }}</p></div></div>
+      </section>
+
+      <!-- ============ tasks ============ -->
+      <section v-else-if="page==='tasks'">
+        <div class="head"><h2>المهام</h2><button v-if="isOwner" class="btn sm" @click="openTask"><svg class="ic" viewBox="0 0 24 24" v-html="I.plus"></svg>مهمة جديدة</button></div>
+        <div v-if="!D.tasks.length" class="glass empty">لا توجد مهام</div>
+        <div class="list"><div v-for="t in D.tasks" :key="t.id" class="glass card" :class="{faded:t.status==='done'}">
+          <div class="row2"><div><b>{{ t.title }}</b><div class="sub2"><span v-if="isOwner">{{ t.userName }} | </span>{{ t.dueDay?'التسليم '+t.dueDay:'بدون موعد' }}</div></div><span class="chip" :class="t.status==='done'?'on':'warn'">{{ t.status==='done'?'تمت':'مفتوحة' }}</span></div>
+          <p v-if="t.details" class="pre sub2">{{ t.details }}</p>
+          <div class="row"><button class="btn sm" @click="doneTask(t)">{{ t.status==='done'?'إعادة فتح':'تم الإنجاز' }}</button><button v-if="isOwner" class="btn sm ghost" @click="delTask(t)">حذف</button></div></div></div>
+      </section>
+
+      <!-- ============ payroll ============ -->
+      <section v-else-if="page==='payroll'">
+        <div class="head"><h2>المرتبات</h2><div class="acts"><input type="month" class="inp sm" v-model="Q.month" @change="load('payroll')"><button class="btn sm ghost" @click="printPayroll"><svg class="ic" viewBox="0 0 24 24" v-html="I.print"></svg>كشف</button><button class="btn sm ghost" @click="download('/export/payroll?month='+Q.month)"><svg class="ic" viewBox="0 0 24 24" v-html="I.download"></svg>Excel</button></div></div>
+        <p class="sub2" style="margin:-6px 0 12px">الراتب بيتحسب من الحضور والتأخير والإضافي والغياب والسلف. حدد الراتب الأساسي والوردية لكل موظف من صفحة الموظفين.</p>
+        <div v-if="!D.payroll.length" class="glass empty">لا يوجد موظفون</div>
+        <div class="list"><div v-for="p in D.payroll" :key="p.userId" class="glass card">
+          <div class="row2"><b>{{ p.name }}</b><b class="net">{{ M(p.net) }} ج</b></div>
+          <div class="meta"><span>الأساسي {{ M(p.base) }}</span><span>حضور {{ p.presentDays }} يوم</span><span>غياب {{ p.absentDays }}</span><span>تأخير {{ p.lateMinutes }} د (-{{ M(p.lateDeduction) }})</span><span>إضافي {{ p.overtimeMinutes }} د (+{{ M(p.overtimePay) }})</span><span>سلف -{{ M(p.advances) }}</span></div>
+          <div class="row"><button class="btn sm ghost" @click="printSlip(p)"><svg class="ic" viewBox="0 0 24 24" v-html="I.print"></svg>قسيمة المرتب</button></div></div></div>
+      </section>
+
+      <!-- ============ custody ============ -->
+      <section v-else-if="page==='custody'">
+        <div class="head"><h2>العُهد</h2><button v-if="isOwner" class="btn sm" @click="openCustody"><svg class="ic" viewBox="0 0 24 24" v-html="I.plus"></svg>عهدة جديدة</button></div>
+        <div v-if="!D.custody.length" class="glass empty">لا توجد عُهد</div>
+        <div class="list"><div v-for="c in D.custody" :key="c.id" class="glass card"><div class="row2"><div><b>{{ M(c.amount) }} جنيه</b><div class="sub2"><span v-if="isOwner">{{ c.userName }} | </span>{{ fmtD(c.createdAt) }}{{ c.note?' | '+c.note:'' }}</div></div><span class="chip" :class="c.status==='open'?'warn':'on'">{{ c.status==='open'?'مع الموظف':'تمت التسوية' }}</span></div>
+          <div v-if="isOwner&&c.status==='open'" class="row"><button class="btn sm" @click="settleCustody(c)">تسوية</button></div></div></div>
+      </section>
+
+      <!-- ============ announcements & ratings ============ -->
+      <section v-else-if="page==='announce'">
+        <div class="head"><h2>الإعلانات والتقييم</h2><div class="acts"><button v-if="isOwner" class="btn sm" @click="openAnn"><svg class="ic" viewBox="0 0 24 24" v-html="I.plus"></svg>إعلان</button><button v-if="isOwner" class="btn sm ghost" @click="openRate"><svg class="ic" viewBox="0 0 24 24" v-html="I.star"></svg>تقييم</button></div></div>
+        <h3 class="sec">الإعلانات</h3>
+        <div v-if="!D.ann.length" class="glass empty">لا توجد إعلانات</div>
+        <div class="list"><div v-for="a in D.ann" :key="a.id" class="glass card"><div class="row2"><b>{{ a.title }}</b><span class="sub2">{{ fmtD(a.createdAt) }}</span></div><p v-if="a.body" class="pre">{{ a.body }}</p><div v-if="isOwner" class="row"><button class="btn sm ghost" @click="delAnn(a)">حذف</button></div></div></div>
+        <h3 class="sec">التقييمات الشهرية</h3>
+        <div v-if="!D.ratings.length" class="glass empty">لا توجد تقييمات</div>
+        <div class="list"><div v-for="r in D.ratings" :key="r.id" class="glass card"><div class="row2"><b>{{ (D.emps.find(e=>e.id===r.userId)||{displayName:me.displayName}).displayName }}</b><span class="chip on">{{ r.score }}/5 | {{ r.month }}</span></div><p v-if="r.note" class="sub2">{{ r.note }}</p></div></div>
+      </section>
+
+      <!-- ============ CUSTOMERS section: overview ============ -->
+      <section v-else-if="page==='cushome'">
+        <div class="glass welcome"><div><h2>قسم العملاء<br>والصيانة</h2><div class="status"><i></i>العملاء والفواتير</div></div>
+          <svg class="spark" viewBox="0 0 160 90" aria-hidden="true"><g fill="url(#spl)" opacity=".9"><rect x="8" y="58" width="18" height="26" rx="5"/><rect x="40" y="44" width="18" height="40" rx="5"/><rect x="72" y="50" width="18" height="34" rx="5"/><rect x="104" y="28" width="18" height="56" rx="5"/></g><path d="M6 48 L48 34 L82 40 L132 8" fill="none" stroke="#38e1ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div v-if="!D.cov" class="empty">جاري التحميل…</div>
+        <template v-else>
+          <div class="kpis">
+            <div class="kpi k-purple"><svg class="ic" viewBox="0 0 24 24" v-html="I.users"></svg><div class="n">{{ D.cov.customers }}</div><div class="t">إجمالي العملاء</div></div>
+            <div class="kpi k-orange"><svg class="ic" viewBox="0 0 24 24" v-html="I.wrench"></svg><div class="n">{{ D.cov.open }}</div><div class="t">أجهزة قيد الصيانة</div></div>
+            <div class="kpi k-green"><svg class="ic" viewBox="0 0 24 24" v-html="I.check"></svg><div class="n">{{ D.cov.ready }}</div><div class="t">جاهزة للتسليم</div></div>
+            <div class="kpi k-blue"><svg class="ic" viewBox="0 0 24 24" v-html="I.box"></svg><div class="n">{{ D.cov.lowStock }}</div><div class="t">قطع مخزونها قليل</div></div>
+          </div>
+          <div v-if="isOwner" class="mini"><span>إيراد اليوم: <b>{{ M(D.cov.todayIncome) }}</b></span><span>مصروف اليوم: <b>{{ M(D.cov.todayExpense) }}</b></span><span>تم تسليمها: <b>{{ D.cov.delivered }}</b></span><span>ملغية: <b>{{ D.cov.rejected }}</b></span></div>
+          <h3 class="sec">اختصارات</h3>
+          <div class="tiles">
+            <button v-if="can('repairs.create')" class="glass tile" @click="openRepair(null)"><svg class="ic" viewBox="0 0 24 24" v-html="I.wrench"></svg>استقبال جهاز</button>
+            <button v-if="can('customers.create')" class="glass tile" @click="openCus(null)"><svg class="ic" viewBox="0 0 24 24" v-html="I.userplus"></svg>عميل جديد</button>
+            <button v-if="vis('repairs')" class="glass tile" @click="go('repairs')"><svg class="ic" viewBox="0 0 24 24" v-html="I.clip"></svg>أجهزة الصيانة</button>
+            <button v-if="vis('cash')" class="glass tile" @click="go('cash')"><svg class="ic" viewBox="0 0 24 24" v-html="I.dollar"></svg>الخزينة</button>
+          </div>
+          <h3 v-if="D.cov.recent.length" class="sec">آخر الأجهزة</h3>
+          <div class="list"><div v-for="r in D.cov.recent" :key="r.id" class="glass card clk" @click="showRepair(r)"><div class="row2"><div><b>أمر #{{ r.no }}</b><div class="sub2">{{ r.brand }} {{ r.model }}</div></div><span class="chip" :class="stColor(r.status)">{{ RST[r.status] }}</span></div></div></div>
+        </template>
+      </section>
+
+      <!-- customers list -->
+      <section v-else-if="page==='customers'">
+        <div class="head"><h2>العملاء</h2><button v-if="can('customers.create')" class="btn sm" @click="openCus(null)"><svg class="ic" viewBox="0 0 24 24" v-html="I.plus"></svg>عميل جديد</button></div>
+        <div class="filters"><label class="field plain grow"><input v-model.trim="Q.cus" placeholder="ابحث بالاسم أو التليفون أو رقم العميل" @input="load('customers')"></label></div>
+        <div class="chips"><button :class="{on:!Q.cat}" @click="Q.cat='';load('customers')">الكل</button><button v-for="k in catKeys" :key="k" :class="{on:Q.cat===k}" @click="Q.cat=k;load('customers')">{{ CAT[k] }}</button></div>
+        <div v-if="!D.customers.length" class="glass empty">لا يوجد عملاء</div>
+        <div class="list"><div v-for="c in D.customers" :key="c.id" class="glass card clk" @click="showCus(c)">
+          <div class="emp-h"><div class="avatar">{{ c.name.charAt(0) }}</div><div style="flex:1;min-width:0"><b>{{ c.name }}</b><div class="u" dir="ltr" style="text-align:right">{{ c.phone }}</div></div><div style="text-align:left"><span class="chip" :class="c.category==='vip'?'warn':''">{{ CAT[c.category] }}</span><div class="sub2">عميل رقم {{ c.no }}</div></div></div></div></div>
+      </section>
+
+      <!-- repairs list -->
+      <section v-else-if="page==='repairs'">
+        <div class="head"><h2>أجهزة الصيانة</h2><div class="acts"><button v-if="can('repairs.create')" class="btn sm" @click="openRepair(null)"><svg class="ic" viewBox="0 0 24 24" v-html="I.plus"></svg>استقبال جهاز</button><button v-if="isOwner" class="btn sm ghost" @click="download('/export/repairs')"><svg class="ic" viewBox="0 0 24 24" v-html="I.download"></svg>Excel</button></div></div>
+        <div class="filters"><label class="field plain grow"><input v-model.trim="Q.rep" placeholder="رقم الأمر أو العميل أو التليفون أو الموديل" @input="load('repairs')"></label></div>
+        <div class="chips"><button :class="{on:!Q.repSt}" @click="Q.repSt='';load('repairs')">الكل</button><button v-for="(v,k) in RST" :key="k" :class="{on:Q.repSt===k}" @click="Q.repSt=k;load('repairs')">{{ v }}</button></div>
+        <div v-if="!D.repairs.length" class="glass empty">لا توجد أجهزة</div>
+        <div class="list"><div v-for="r in D.repairs" :key="r.id" class="glass card clk" @click="showRepair(r)">
+          <div class="row2"><div><b>أمر رقم <span class="no">{{ r.no }}</span></b><div class="sub2">{{ devName(r) }} | {{ r.customer.name }}</div></div><span class="chip" :class="stColor(r.status)">{{ RST[r.status] }}</span></div>
+          <div class="meta"><span>{{ r.issue.slice(0,40) }}</span><span>الإجمالي {{ M(r.total) }}</span><span v-if="r.remaining" class="warn-t">متبقي {{ M(r.remaining) }}</span><span>{{ fmtD(r.createdAt) }}</span></div></div></div>
+      </section>
+
+      <!-- parts -->
+      <section v-else-if="page==='parts'">
+        <div class="head"><h2>مخزن قطع الغيار</h2><button v-if="can('parts.manage')" class="btn sm" @click="openPart(null)"><svg class="ic" viewBox="0 0 24 24" v-html="I.plus"></svg>قطعة</button></div>
+        <div v-if="!D.parts.length" class="glass empty">المخزن فاضي</div>
+        <div class="list"><div v-for="p in D.parts" :key="p.id" class="glass card" :class="{clk:can('parts.manage')}" @click="can('parts.manage')&&openPart(p)"><div class="row2"><div><b>{{ p.name }}</b><div class="sub2">{{ p.sku||'' }} | سعر البيع {{ M(p.price) }}<span v-if="p.cost!==undefined"> | التكلفة {{ M(p.cost) }}</span></div></div><span class="chip" :class="p.low?'off':'on'">{{ p.qty }} قطعة{{ p.low?' (قليل)':'' }}</span></div></div></div>
+      </section>
+
+      <!-- cash -->
+      <section v-else-if="page==='cash'">
+        <div class="head"><h2>الخزينة</h2><div class="acts"><button v-if="can('income.create')" class="btn sm" @click="openTxn('income')"><svg class="ic" viewBox="0 0 24 24" v-html="I.plus"></svg>إيراد</button><button v-if="can('expenses.create')" class="btn sm ghost" @click="openTxn('expense')"><svg class="ic" viewBox="0 0 24 24" v-html="I.plus"></svg>مصروف</button><button v-if="isOwner" class="btn sm ghost" @click="download('/export/txns?month='+Q.cashMonth)"><svg class="ic" viewBox="0 0 24 24" v-html="I.download"></svg>Excel</button></div></div>
+        <div v-if="isOwner&&D.dc" class="glass card"><div class="row2"><div><b>يومية اليوم</b><div class="sub2">إيراد {{ M(D.dc.income) }} | مصروف {{ M(D.dc.expense) }} | المتوقع في الدرج {{ M(D.dc.expected) }}</div></div><span v-if="D.dc.closed" class="chip on">مقفولة</span><button v-else class="btn sm" @click="openClose">إقفال اليوم</button></div>
+          <p v-if="D.dc.closed" class="sub2">المعدود {{ M(D.dc.closed.counted) }} | الفرق {{ M(D.dc.closed.diff) }}</p></div>
+        <div class="filters"><input type="month" class="inp" v-model="Q.cashMonth" @change="load('cash')"></div>
+        <div v-if="D.txns" class="mini"><span>إيراد الشهر: <b>{{ M(D.txns.income) }}</b></span><span>مصروف الشهر: <b>{{ M(D.txns.expense) }}</b></span><span>الصافي: <b>{{ M(D.txns.income-D.txns.expense) }}</b></span></div>
+        <div v-if="D.txns&&!D.txns.txns.length" class="glass empty">لا توجد عمليات</div>
+        <div v-if="D.txns" class="list"><div v-for="t in D.txns.txns" :key="t.id" class="glass card"><div class="row2"><div><b :class="t.type==='income'?'ok-t':'warn-t'">{{ t.type==='income'?'+':'-' }}{{ M(t.amount) }} جنيه</b><div class="sub2">{{ t.category||'' }} {{ t.note||'' }} | {{ t.day }} | {{ t.userName }}</div></div><button v-if="isOwner" class="icon-btn sm" @click="delTxn(t)" aria-label="حذف"><svg class="ic" viewBox="0 0 24 24" v-html="I.trash"></svg></button></div></div></div>
+      </section>
+
+      <!-- more -->
+      <section v-else-if="page==='more'">
+        <h2 class="h2">المزيد</h2>
+        <div class="tiles"><button v-for="n in moreList" :key="n.k" class="glass tile" @click="go(n.k)"><svg class="ic" viewBox="0 0 24 24" v-html="I[n.i]"></svg>{{ n.t }}</button></div>
+        <div style="margin-top:16px"><button class="btn ghost block" @click="logout"><svg class="ic" viewBox="0 0 24 24" v-html="I.logout"></svg>تسجيل الخروج</button></div>
       </section>
 
       <!-- settings -->
       <section v-else-if="page==='settings'">
-        <h2 style="margin:0 0 14px;font-size:24px">الإعدادات</h2>
+        <h2 class="h2">الإعدادات</h2>
         <div class="glass card">
-          <div class="set-row"><div><b>{{ me.displayName }}</b><div style="color:var(--muted);font-size:13px;direction:ltr;text-align:right">@{{ me.username }}</div></div><span class="chip">{{ me.role==='owner'?'المالك':'موظف' }}</span></div>
+          <div class="set-row"><div><b>{{ me.displayName }}</b><div class="sub2" dir="ltr" style="text-align:right">@{{ me.username }}</div></div><span class="chip">{{ isOwner?'المالك':'موظف' }}</span></div>
           <div class="set-row"><span>الوضع الفاتح</span><button class="sw" :class="{on:light}" @click="toggleTheme" aria-label="الوضع الفاتح"></button></div>
+          <div class="set-row"><span>صوت الإشعارات</span><button class="sw" :class="{on:soundOn}" @click="toggleSound" aria-label="الصوت"></button></div>
+        </div>
+        <h3 class="sec">الأمان</h3>
+        <div class="glass card">
+          <div class="set-row"><span>قفل الجلسة بعد عدم النشاط</span>
+            <select class="inp sm" :value="me.idleMinutes" @change="setIdle(+$event.target.value)"><option v-for="m in [2,5,10,15,30,60]" :key="m" :value="m">{{ m }} دقيقة</option></select></div>
+          <p class="hint" style="margin:0 0 10px">لو التطبيق فضل بدون استخدام المدة دي، أول ضغطة هترجعك لشاشة الدخول.</p>
+          <div class="set-row"><span>الدخول بالبصمة / الوجه</span><button class="btn sm" @click="addPasskey"><svg class="ic" viewBox="0 0 24 24" v-html="I.finger"></svg>تفعيل على هذا الجهاز</button></div>
+          <div v-for="p in D.passkeys" :key="p.id" class="set-row"><span class="sub2">{{ p.name }} | {{ fmtD(p.createdAt) }}</span><button class="btn sm ghost" @click="delPasskey(p.id)">إزالة</button></div>
+          <div class="set-row"><span>إشعارات الخلفية على الموبايل</span><button class="btn sm ghost" @click="enablePush"><svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg>تفعيل</button></div>
+          <p v-if="pushState" class="hint">{{ pushState }}</p>
         </div>
         <h3 class="sec">تغيير كلمة المرور</h3>
         <form class="glass card" @submit.prevent="changePw" autocomplete="off">
@@ -169,38 +364,211 @@
           <p v-if="pw.msg" :class="pw.ok?'ok-msg':'err'">{{ pw.msg }}</p>
           <button class="btn block">حفظ كلمة المرور</button>
         </form>
+        <template v-if="isOwner&&D.settings">
+          <h3 class="sec">بيانات المحل والفواتير</h3>
+          <form class="glass card" @submit.prevent="saveSettings">
+            <label class="lbl">اسم المحل (يظهر في الفواتير)<input class="inp" v-model="D.settings.shopName"></label>
+            <label class="lbl">تليفون المحل<input class="inp" v-model="D.settings.shopPhone" dir="ltr"></label>
+            <label class="lbl">ضمان الصيانة الافتراضي (يوم)<input class="inp" type="number" min="0" v-model="D.settings.defaultWarrantyDays"></label>
+            <label class="lbl">سماح التأخير (دقيقة)<input class="inp" type="number" min="0" v-model="D.settings.graceMinutes"></label>
+            <label class="lbl">معامل الإضافي<input class="inp" type="number" step="0.25" min="1" v-model="D.settings.overtimeRate"></label>
+            <p v-if="S.err" class="err">{{ S.err }}</p>
+            <button class="btn block" :disabled="busy">حفظ</button>
+          </form>
+          <h3 class="sec">النسخ الاحتياطي والتصدير</h3>
+          <div class="glass card">
+            <p class="hint" style="margin:0 0 10px">نزّل نسخة كاملة من البيانات واحتفظ بها خارج النظام (مثلًا على جوجل درايف) بشكل دوري. الملف خاص ويحتوي بيانات حساسة.</p>
+            <div class="row"><button class="btn sm" @click="download('/backup')"><svg class="ic" viewBox="0 0 24 24" v-html="I.download"></svg>نسخة احتياطية كاملة</button>
+              <button class="btn sm ghost" @click="download('/export/customers')">العملاء Excel</button><button class="btn sm ghost" @click="download('/export/repairs')">الصيانة Excel</button></div>
+          </div>
+        </template>
         <div style="margin-top:16px"><button class="btn ghost block" @click="logout"><svg class="ic" viewBox="0 0 24 24" v-html="I.logout"></svg>تسجيل الخروج</button></div>
       </section>
     </main>
 
     <nav class="bottom">
-      <button v-for="n in nav" :key="n.k" :class="{on:page===n.k}" @click="go(n.k)"><svg class="ic" viewBox="0 0 24 24" v-html="I[n.i]"></svg><span>{{ n.t }}</span></button>
+      <button v-for="n in bottom" :key="n.k" :class="{on:page===n.k||(n.k==='more'&&!bottom.some(b=>b.k===page))}" @click="go(n.k)"><svg class="ic" viewBox="0 0 24 24" v-html="I[n.i]"></svg><span>{{ n.t }}</span></button>
     </nav>
 
-    <!-- employee sheet -->
-    <div v-if="emp.show" class="overlay" @click.self="emp.show=false">
-      <form class="glass sheet" @submit.prevent="saveEmp">
-        <div class="grab"></div>
-        <h2>{{ emp.id?'بيانات الموظف':'موظف جديد' }}</h2>
-        <p style="color:var(--muted);margin:0 0 16px;font-size:14px">{{ emp.id?'عدّل البيانات والصلاحيات':'حدد اسم المستخدم وكلمة المرور اللي هيدخل بيهم' }}</p>
-        <label class="field plain"><input v-model.trim="emp.displayName" placeholder="اسم الموظف" required></label>
-        <label v-if="!emp.id" class="field plain"><input v-model.trim="emp.username" placeholder="اسم المستخدم (إنجليزي)" dir="ltr" style="text-align:right" autocapitalize="none" spellcheck="false" required></label>
-        <label v-if="!emp.id" class="field plain"><input v-model="emp.password" type="text" placeholder="كلمة المرور (8 أحرف على الأقل)" dir="ltr" style="text-align:right" autocomplete="off" required></label>
-        <label class="field plain"><input v-model.trim="emp.jobTitle" placeholder="المسمى الوظيفي (اختياري)"></label>
-        <label class="field plain"><input v-model.trim="emp.phone" placeholder="رقم التليفون (اختياري)" inputmode="tel" dir="ltr" style="text-align:right"></label>
-        <div v-for="g in cat" :key="g.key" class="pgroup"><h4>{{ g.ar }}</h4>
-          <button type="button" v-for="it in g.items" :key="it[0]" class="perm" @click="togglePerm(it[0])"><span>{{ it[1] }}</span><span class="sw" :class="{on:emp.perms.includes(it[0])}"></span></button>
-        </div>
-        <p class="err">{{ emp.err }}</p>
-        <div class="row"><button class="btn" :disabled="busy">{{ emp.id?'حفظ':'إنشاء الحساب' }}</button><button type="button" class="btn ghost" @click="emp.show=false">إلغاء</button></div>
-        <template v-if="emp.id">
-          <div class="row"><button type="button" class="btn ghost sm" @click="emp.reset=!emp.reset">تغيير كلمة المرور</button>
-            <button type="button" class="btn ghost sm" @click="revoke">تسجيل خروج من كل الأجهزة</button></div>
-          <label v-if="emp.reset" class="field plain" style="margin-top:12px"><input v-model="emp.newpw" type="text" placeholder="كلمة المرور الجديدة" dir="ltr" style="text-align:right" autocomplete="off">
-          </label>
-          <button v-if="emp.reset" type="button" class="btn sm block" @click="resetPw">حفظ كلمة المرور الجديدة</button>
-          <div class="row"><button type="button" class="btn sm" :class="emp.isActive?'danger':''" @click="toggleActive">{{ emp.isActive?'إيقاف الحساب':'تفعيل الحساب' }}</button></div>
+    <!-- ================= SHEETS ================= -->
+    <div v-if="S.name" class="overlay" @click.self="close">
+      <!-- employee -->
+      <form v-if="S.name==='emp'" class="glass sheet" @submit.prevent="saveEmp">
+        <div class="grab"></div><h2>{{ S.d.id?'بيانات الموظف':'موظف جديد' }}</h2>
+        <p class="sub2" style="margin:0 0 14px">{{ S.d.id?'عدّل البيانات والصلاحيات':'حدد اسم المستخدم وكلمة المرور اللي هيدخل بيهم' }}</p>
+        <label class="field plain"><input v-model.trim="S.d.displayName" placeholder="اسم الموظف" required></label>
+        <label v-if="!S.d.id" class="field plain"><input v-model.trim="S.d.username" placeholder="اسم المستخدم (إنجليزي)" dir="ltr" style="text-align:right" autocapitalize="none" spellcheck="false" required></label>
+        <label v-if="!S.d.id" class="field plain"><input v-model="S.d.password" type="text" placeholder="كلمة المرور (8 أحرف على الأقل)" dir="ltr" style="text-align:right" autocomplete="off" required></label>
+        <label class="field plain"><input v-model.trim="S.d.jobTitle" placeholder="المسمى الوظيفي"></label>
+        <label class="field plain"><input v-model.trim="S.d.phone" placeholder="رقم التليفون" inputmode="tel" dir="ltr" style="text-align:right"></label>
+        <div class="two"><label class="lbl">بداية الوردية<input class="inp" type="time" v-model="S.d.shiftStart"></label><label class="lbl">نهاية الوردية<input class="inp" type="time" v-model="S.d.shiftEnd"></label></div>
+        <div class="two"><label class="lbl">الراتب الأساسي (شهريًا)<input class="inp" type="number" min="0" v-model="S.d.baseSalary"></label><label class="lbl">رصيد الإجازات (يوم)<input class="inp" type="number" min="0" v-model="S.d.leaveBalance"></label></div>
+        <div v-for="g in D.cat" :key="g.key" class="pgroup"><h4>{{ g.ar }}</h4>
+          <button type="button" v-for="it in g.items" :key="it[0]" class="perm" @click="togglePerm(it[0])"><span>{{ it[1] }}</span><span class="sw" :class="{on:S.d.perms.includes(it[0])}"></span></button></div>
+        <p class="err">{{ S.err }}</p>
+        <div class="row"><button class="btn" :disabled="busy">{{ S.d.id?'حفظ':'إنشاء الحساب' }}</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
+        <template v-if="S.d.id">
+          <div class="row"><button type="button" class="btn ghost sm" @click="S.d.reset=!S.d.reset">تغيير كلمة المرور</button><button type="button" class="btn ghost sm" @click="revoke">تسجيل خروج من كل الأجهزة</button></div>
+          <label v-if="S.d.reset" class="field plain" style="margin-top:12px"><input v-model="S.d.newpw" type="text" placeholder="كلمة المرور الجديدة" dir="ltr" style="text-align:right" autocomplete="off"></label>
+          <button v-if="S.d.reset" type="button" class="btn sm block" @click="resetPw">حفظ كلمة المرور الجديدة</button>
+          <div class="row"><button type="button" class="btn sm" :class="S.d.isActive?'danger':''" @click="toggleActive">{{ S.d.isActive?'إيقاف الحساب':'تفعيل الحساب' }}</button></div>
         </template>
+      </form>
+
+      <!-- leave -->
+      <form v-else-if="S.name==='leave'" class="glass sheet" @submit.prevent="saveLeave">
+        <div class="grab"></div><h2>طلب إجازة</h2>
+        <label class="lbl">نوع الإجازة<select class="inp" v-model="S.d.type"><option v-for="(v,k) in LEAVE" :key="k" :value="k">{{ v }}</option></select></label>
+        <div class="two"><label class="lbl">من تاريخ<input class="inp" type="date" v-model="S.d.fromDay" required></label><label class="lbl">عدد الأيام<input class="inp" type="number" min="1" max="60" v-model="S.d.days" required></label></div>
+        <label class="lbl">{{ S.d.type==='sick'?'السبب (مطلوب)':'السبب' }}<textarea class="inp" rows="3" v-model="S.d.reason" :required="S.d.type==='sick'"></textarea></label>
+        <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">إرسال للمالك</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
+      </form>
+      <!-- advance -->
+      <form v-else-if="S.name==='adv'" class="glass sheet" @submit.prevent="saveAdv">
+        <div class="grab"></div><h2>طلب سلفة</h2>
+        <label class="lbl">المبلغ (جنيه)<input class="inp" type="number" min="1" v-model="S.d.amount" required></label>
+        <label class="lbl">السبب<textarea class="inp" rows="3" v-model="S.d.reason"></textarea></label>
+        <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">إرسال للمالك</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
+      </form>
+      <!-- report -->
+      <form v-else-if="S.name==='report'" class="glass sheet" @submit.prevent="saveReport">
+        <div class="grab"></div><h2>التقرير اليومي</h2><p class="sub2">اكتب اللي عملته النهاردة. التقرير إلزامي قبل الانصراف.</p>
+        <label class="lbl">ما تم إنجازه<textarea class="inp" rows="5" v-model="S.d.done" required></textarea></label>
+        <label class="lbl">مشاكل أو ملاحظات (اختياري)<textarea class="inp" rows="2" v-model="S.d.issues"></textarea></label>
+        <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">إرسال التقرير</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
+      </form>
+      <!-- task -->
+      <form v-else-if="S.name==='task'" class="glass sheet" @submit.prevent="saveTask">
+        <div class="grab"></div><h2>مهمة جديدة</h2>
+        <label class="lbl">الموظف<select class="inp" v-model="S.d.assignedTo" required><option v-for="e in D.emps" :key="e.id" :value="e.id">{{ e.displayName }}</option></select></label>
+        <label class="lbl">المهمة<input class="inp" v-model="S.d.title" required></label>
+        <label class="lbl">تفاصيل<textarea class="inp" rows="3" v-model="S.d.details"></textarea></label>
+        <label class="lbl">موعد التسليم<input class="inp" type="date" v-model="S.d.dueDay"></label>
+        <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">إسناد</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
+      </form>
+      <!-- custody -->
+      <form v-else-if="S.name==='custody'" class="glass sheet" @submit.prevent="saveCustody">
+        <div class="grab"></div><h2>عهدة جديدة</h2>
+        <label class="lbl">الموظف<select class="inp" v-model="S.d.userId" required><option v-for="e in D.emps" :key="e.id" :value="e.id">{{ e.displayName }}</option></select></label>
+        <label class="lbl">المبلغ<input class="inp" type="number" min="1" v-model="S.d.amount" required></label>
+        <label class="lbl">البيان<input class="inp" v-model="S.d.note"></label>
+        <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">حفظ</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
+      </form>
+      <!-- announcement -->
+      <form v-else-if="S.name==='ann'" class="glass sheet" @submit.prevent="saveAnn">
+        <div class="grab"></div><h2>إعلان للفريق</h2>
+        <label class="lbl">العنوان<input class="inp" v-model="S.d.title" required></label>
+        <label class="lbl">النص<textarea class="inp" rows="4" v-model="S.d.body"></textarea></label>
+        <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">نشر</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
+      </form>
+      <!-- rating -->
+      <form v-else-if="S.name==='rate'" class="glass sheet" @submit.prevent="saveRate">
+        <div class="grab"></div><h2>تقييم موظف (الشهر الحالي)</h2>
+        <label class="lbl">الموظف<select class="inp" v-model="S.d.userId" required><option v-for="e in D.emps" :key="e.id" :value="e.id">{{ e.displayName }}</option></select></label>
+        <label class="lbl">التقييم من 5<select class="inp" v-model="S.d.score"><option v-for="n in [5,4,3,2,1]" :key="n" :value="n">{{ n }}</option></select></label>
+        <label class="lbl">ملاحظة<input class="inp" v-model="S.d.note"></label>
+        <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">حفظ</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
+      </form>
+
+      <!-- customer form -->
+      <form v-else-if="S.name==='cus'" class="glass sheet" @submit.prevent="saveCus">
+        <div class="grab"></div><h2>{{ S.d.id?'بيانات العميل':'عميل جديد' }}</h2>
+        <label class="field plain"><input v-model.trim="S.d.name" placeholder="اسم العميل" required></label>
+        <label class="field plain"><input v-model.trim="S.d.phone" placeholder="رقم التليفون / واتساب" inputmode="tel" dir="ltr" style="text-align:right" required></label>
+        <label class="lbl">التصنيف<select class="inp" v-model="S.d.category"><option v-for="k in catKeys" :key="k" :value="k">{{ CAT[k] }}</option></select></label>
+        <label class="field plain"><input v-model.trim="S.d.address" placeholder="العنوان (اختياري)"></label>
+        <label class="lbl">ملاحظات<textarea class="inp" rows="2" v-model="S.d.notes"></textarea></label>
+        <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">حفظ</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
+      </form>
+      <!-- customer view -->
+      <div v-else-if="S.name==='cusview'" class="glass sheet">
+        <div class="grab"></div>
+        <div class="emp-h"><div class="avatar">{{ S.d.c.name.charAt(0) }}</div><div style="flex:1"><h2 style="margin:0">{{ S.d.c.name }}</h2><div class="sub2">عميل رقم {{ S.d.c.no }} | {{ CAT[S.d.c.category] }}</div></div></div>
+        <div class="row"><a class="btn sm" :href="'tel:'+S.d.c.phone"><svg class="ic" viewBox="0 0 24 24" v-html="I.phone"></svg>اتصال</a><a class="btn sm wa" :href="wa(S.d.c.phone,'مرحبًا '+S.d.c.name)" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 24 24" v-html="I.chat"></svg>واتساب</a>
+          <button v-if="can('customers.edit')" class="btn sm ghost" @click="openCus(S.d.c)"><svg class="ic" viewBox="0 0 24 24" v-html="I.edit"></svg>تعديل</button><button v-if="can('repairs.create')" class="btn sm ghost" @click="openRepair(S.d.c)"><svg class="ic" viewBox="0 0 24 24" v-html="I.wrench"></svg>جهاز جديد</button></div>
+        <p class="sub2" dir="ltr" style="text-align:right">{{ S.d.c.phone }}</p><p v-if="S.d.c.address" class="sub2">{{ S.d.c.address }}</p><p v-if="S.d.c.notes" class="sub2">{{ S.d.c.notes }}</p>
+        <h3 class="sec">سجل الصيانة والفواتير ({{ S.d.repairs.length }})</h3>
+        <div v-if="!S.d.repairs.length" class="empty">لا يوجد سجل</div>
+        <div class="list"><div v-for="r in S.d.repairs" :key="r.id" class="glass card clk" @click="showRepair(r)"><div class="row2"><div><b>أمر #{{ r.no }} | {{ devName(r) }}</b><div class="sub2">{{ fmtD(r.createdAt) }} | الإجمالي {{ M(r.total) }}</div></div><span class="chip" :class="stColor(r.status)">{{ RST[r.status] }}</span></div></div></div>
+        <div class="row"><button v-if="isOwner" class="btn sm danger" @click="delCus">حذف العميل</button><button class="btn sm ghost" @click="close">إغلاق</button></div><p class="err">{{ S.err }}</p>
+      </div>
+
+      <!-- new repair -->
+      <form v-else-if="S.name==='newrep'" class="glass sheet" @submit.prevent="saveRepair">
+        <div class="grab"></div><h2>استقبال جهاز للصيانة</h2>
+        <h4 class="sub-h">بيانات العميل</h4>
+        <label class="field plain"><input v-model.trim="S.d.customerPhone" placeholder="رقم التليفون" inputmode="tel" dir="ltr" style="text-align:right" @blur="lookup" required></label>
+        <label class="field plain"><input v-model.trim="S.d.customerName" placeholder="اسم العميل" required :readonly="!!S.d.customerId"></label>
+        <p v-if="S.d.found" class="ok-msg">عميل مسجل: {{ S.d.found }}</p>
+        <label v-if="!S.d.customerId" class="lbl">تصنيف العميل<select class="inp" v-model="S.d.customerCategory"><option v-for="k in catKeys" :key="k" :value="k">{{ CAT[k] }}</option></select></label>
+        <h4 class="sub-h">الجهاز</h4>
+        <label class="lbl">نوع الجهاز<select class="inp" v-model="S.d.brand"><option v-for="b in BRANDS" :key="b" :value="b">{{ b }}</option></select></label>
+        <label v-if="S.d.brand==='أخرى'" class="field plain"><input v-model.trim="S.d.brandOther" placeholder="اكتب نوع الجهاز" required></label>
+        <label class="field plain"><input v-model.trim="S.d.model" placeholder="الموديل (اختياري)"></label>
+        <label class="field plain"><input v-model.trim="S.d.imei" placeholder="IMEI / السيريال (اختياري)" dir="ltr" style="text-align:right"></label>
+        <label class="lbl">العطل<textarea class="inp" rows="3" v-model="S.d.issue" required></textarea></label>
+        <label class="field plain"><input v-model.trim="S.d.accessories" placeholder="الملحقات المستلمة (شريحة، كفر...)"></label>
+        <label class="field plain"><input v-model.trim="S.d.password" placeholder="باسورد / نمط القفل (اختياري)"></label>
+        <div class="two"><label class="lbl">التكلفة المتوقعة<input class="inp" type="number" min="0" v-model="S.d.estimate"></label><label class="lbl">الضمان (يوم)<input class="inp" type="number" min="0" v-model="S.d.warrantyDays"></label></div>
+        <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">استلام الجهاز</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
+      </form>
+
+      <!-- repair detail -->
+      <div v-else-if="S.name==='repair'" class="glass sheet wide">
+        <div class="grab"></div>
+        <div class="row2"><div><div class="sub2">أمر صيانة رقم</div><div class="big-no">{{ S.d.r.no }}</div></div><span class="chip big" :class="stColor(S.d.r.status)">{{ RST[S.d.r.status] }}</span></div>
+        <p style="margin:6px 0"><b>{{ S.d.r.customer.name }}</b> <span class="sub2">عميل رقم {{ S.d.r.customer.no }} | {{ CAT[S.d.r.customer.category] }}</span></p>
+        <div class="row"><a class="btn sm" :href="'tel:'+S.d.r.customer.phone"><svg class="ic" viewBox="0 0 24 24" v-html="I.phone"></svg>اتصال</a><a class="btn sm wa" :href="waStatus(S.d.r,S.d.shop)" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 24 24" v-html="I.chat"></svg>رسالة واتساب بالحالة</a></div>
+        <div class="kv"><span>الجهاز</span><b>{{ devName(S.d.r) }}</b><span>العطل</span><b>{{ S.d.r.issue }}</b><span v-if="S.d.r.imei">IMEI</span><b v-if="S.d.r.imei" dir="ltr">{{ S.d.r.imei }}</b><span v-if="S.d.r.accessories">الملحقات</span><b v-if="S.d.r.accessories">{{ S.d.r.accessories }}</b><span>التاريخ</span><b>{{ fmtDT(S.d.r.createdAt) }}</b><span>استلمه</span><b>{{ S.d.r.receivedBy }}</b></div>
+        <template v-if="can('repairs.status')">
+          <h4 class="sub-h">تحديث الحالة</h4>
+          <div class="chips"><button v-for="(v,k) in RST" :key="k" :class="{on:S.d.r.status===k}" @click="setStatus(k)" :disabled="busy">{{ v }}</button></div>
+          <label class="field plain"><input v-model.trim="S.d.note" placeholder="ملاحظة مع تغيير الحالة (اختياري)"></label>
+        </template>
+        <h4 class="sub-h">قطع الغيار المستخدمة</h4>
+        <div v-for="p in S.d.r.parts" :key="p.id" class="row2 line"><span>{{ p.name }} × {{ p.qty }}</span><span>{{ M(p.price*p.qty) }} <button v-if="can('repairs.status')" class="x" @click="delPart(p)" aria-label="حذف"><svg class="ic" viewBox="0 0 24 24" v-html="I.x"></svg></button></span></div>
+        <div v-if="!S.d.r.parts.length" class="sub2">لا توجد قطع</div>
+        <div v-if="can('repairs.status')" class="addpart">
+          <select v-if="can('parts.view')" class="inp" v-model="S.d.partId"><option value="">قطعة من المخزن...</option><option v-for="p in D.parts" :key="p.id" :value="p.id">{{ p.name }} ({{ p.qty }})</option></select>
+          <input v-if="!S.d.partId" class="inp" v-model="S.d.partName" placeholder="أو اسم قطعة يدوي">
+          <div class="two"><input class="inp" type="number" min="1" v-model="S.d.partQty" placeholder="الكمية"><input class="inp" type="number" min="0" v-model="S.d.partPrice" placeholder="سعر البيع"></div>
+          <input v-if="!S.d.partId&&isOwner" class="inp" type="number" min="0" v-model="S.d.partCost" placeholder="التكلفة (للمالك)">
+          <button class="btn sm" :disabled="busy||(!S.d.partId&&!S.d.partName)" @click="addPart">إضافة قطعة</button></div>
+        <h4 class="sub-h">الحساب</h4>
+        <div class="two" v-if="can('repairs.status')"><label class="lbl">أجرة الصيانة<input class="inp" type="number" min="0" v-model="S.d.labor"></label><label class="lbl">خصم<input class="inp" type="number" min="0" v-model="S.d.disc"></label></div>
+        <label v-if="can('repairs.status')" class="lbl">الضمان (يوم)<input class="inp" type="number" min="0" v-model="S.d.warranty"></label>
+        <button v-if="can('repairs.status')" class="btn sm ghost" :disabled="busy" @click="saveMoney">حفظ الحساب</button>
+        <div class="totals"><div><span>أجرة الصيانة</span><b>{{ M(S.d.r.laborPrice) }}</b></div><div><span>قطع الغيار</span><b>{{ M(S.d.r.partsPrice) }}</b></div><div v-if="S.d.r.discount"><span>خصم</span><b>-{{ M(S.d.r.discount) }}</b></div><div class="tot"><span>الإجمالي</span><b>{{ M(S.d.r.total) }} ج</b></div><div><span>المدفوع</span><b>{{ M(S.d.r.paid) }}</b></div><div class="rem"><span>المتبقي</span><b>{{ M(S.d.r.remaining) }}</b></div><div v-if="isOwner"><span>الربح (بعد تكلفة القطع)</span><b class="ok-t">{{ M(S.d.r.profit) }}</b></div></div>
+        <div v-if="can('repairs.status')" class="addpart"><div class="two"><input class="inp" type="number" min="1" v-model="S.d.pay" placeholder="دفعة مستلمة"><button class="btn sm" :disabled="busy||!S.d.pay" @click="payRepair">تسجيل الدفعة</button></div></div>
+        <h4 class="sub-h">سجل الحالات</h4>
+        <div v-for="e in S.d.events" :key="e.id" class="tl"><i></i><div><b>{{ RST[e.status] }}</b><small>{{ fmtDT(e.createdAt) }} | {{ e.userName }}{{ e.note?' | '+e.note:'' }}</small></div></div>
+        <p class="err">{{ S.err }}</p>
+        <div class="row"><button v-if="can('repairs.invoice')" class="btn" @click="printInvoice('invoice')"><svg class="ic" viewBox="0 0 24 24" v-html="I.print"></svg>طباعة الفاتورة</button><button v-if="can('repairs.invoice')" class="btn ghost" @click="printInvoice('receipt')">إيصال استلام</button><button class="btn ghost" @click="close">إغلاق</button></div>
+      </div>
+
+      <!-- part -->
+      <form v-else-if="S.name==='part'" class="glass sheet" @submit.prevent="savePart">
+        <div class="grab"></div><h2>{{ S.d.id?'تعديل قطعة':'قطعة جديدة' }}</h2>
+        <label class="lbl">الاسم<input class="inp" v-model="S.d.name" required></label>
+        <label class="lbl">الكود (اختياري)<input class="inp" v-model="S.d.sku" dir="ltr"></label>
+        <div class="two"><label class="lbl">الكمية<input class="inp" type="number" v-model="S.d.qty"></label><label class="lbl">حد التنبيه<input class="inp" type="number" v-model="S.d.minQty"></label></div>
+        <div class="two"><label class="lbl">التكلفة<input class="inp" type="number" min="0" v-model="S.d.cost"></label><label class="lbl">سعر البيع<input class="inp" type="number" min="0" v-model="S.d.price"></label></div>
+        <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">حفظ</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
+      </form>
+      <!-- txn -->
+      <form v-else-if="S.name==='txn'" class="glass sheet" @submit.prevent="saveTxn">
+        <div class="grab"></div><h2>{{ S.d.type==='income'?'إيراد جديد':'مصروف جديد' }}</h2>
+        <label class="lbl">المبلغ (جنيه)<input class="inp" type="number" min="1" step="0.5" v-model="S.d.amount" required></label>
+        <label class="lbl">التصنيف<input class="inp" v-model="S.d.category" placeholder="مثال: إيجار، كهرباء، مبيعات"></label>
+        <label class="lbl">البيان<input class="inp" v-model="S.d.note"></label>
+        <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">حفظ</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
+      </form>
+      <!-- day close -->
+      <form v-else-if="S.name==='close'" class="glass sheet" @submit.prevent="saveClose">
+        <div class="grab"></div><h2>إقفال اليومية</h2><p class="sub2">المتوقع في الدرج: {{ D.dc?M(D.dc.expected):'' }}. بعد الإقفال مينفعش تعديل أو حذف عمليات اليوم.</p>
+        <label class="lbl">المبلغ المعدود فعليًا<input class="inp" type="number" step="0.5" v-model="S.d.counted" required></label>
+        <label class="lbl">ملاحظة<input class="inp" v-model="S.d.note"></label>
+        <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">إقفال اليوم</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
       </form>
     </div>
 
@@ -208,13 +576,57 @@
     <div v-if="notifs.show" class="overlay" @click.self="notifs.show=false">
       <div class="glass sheet"><div class="grab"></div><h2>الإشعارات</h2>
         <div v-if="!notifs.list.length" class="empty">لا توجد إشعارات</div>
-        <div v-for="n in notifs.list" :key="n.id" class="notif"><span v-if="!n.readAt" class="nd"></span><div><b>{{ n.title }}</b><div v-if="n.body">{{ n.body }}</div><small>{{ fmtDT(n.createdAt) }}</small></div></div>
+        <div v-for="n in notifs.list" :key="n.id" class="notif clk" @click="openNotif(n)"><span v-if="!n.readAt" class="nd"></span><div><b>{{ n.title }}</b><div v-if="n.body">{{ n.body }}</div><small>{{ fmtDT(n.createdAt) }}</small></div></div>
+      </div>
+    </div>
+
+    <!-- print preview (each section prints its own documents) -->
+    <div v-if="printDoc" class="print-wrap">
+      <div class="print-bar no-print"><button class="btn" @click="doPrint">طباعة</button><button class="btn ghost" @click="closePrint">إغلاق</button></div>
+      <div class="paper" :class="printDoc.type">
+        <template v-if="printDoc.type==='invoice'||printDoc.type==='receipt'">
+          <div class="inv-head"><div><div class="shop">{{ printDoc.shop.name }}</div><div class="sub2" v-if="printDoc.shop.phone" dir="ltr" style="text-align:right">{{ printDoc.shop.phone }}</div></div>
+            <div class="inv-no"><small>رقم الأمر</small><b>{{ printDoc.r.no }}</b></div></div>
+          <h1 class="inv-title">{{ printDoc.type==='invoice'?'فاتورة صيانة':'إيصال استلام جهاز' }}</h1>
+          <div class="inv-grid"><div><small>العميل</small><b>{{ printDoc.r.customer.name }}</b></div><div><small>رقم العميل</small><b>{{ printDoc.r.customer.no }}</b></div><div><small>الهاتف</small><b dir="ltr">{{ printDoc.r.customer.phone }}</b></div><div><small>تاريخ الاستلام</small><b>{{ fmtD(printDoc.r.createdAt) }}</b></div>
+            <div><small>الجهاز</small><b>{{ devName(printDoc.r) }}</b></div><div v-if="printDoc.r.imei"><small>IMEI</small><b dir="ltr">{{ printDoc.r.imei }}</b></div><div><small>الحالة</small><b>{{ RST[printDoc.r.status] }}</b></div><div v-if="printDoc.r.accessories"><small>الملحقات</small><b>{{ printDoc.r.accessories }}</b></div></div>
+          <div class="inv-issue"><small>العطل المبلغ عنه</small><div>{{ printDoc.r.issue }}</div></div>
+          <table v-if="printDoc.type==='invoice'" class="inv-table"><thead><tr><th>البيان</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>
+            <tr><td>أجرة الصيانة</td><td>1</td><td>{{ M(printDoc.r.laborPrice) }}</td><td>{{ M(printDoc.r.laborPrice) }}</td></tr>
+            <tr v-for="p in printDoc.r.parts" :key="p.id"><td>{{ p.name }}</td><td>{{ p.qty }}</td><td>{{ M(p.price) }}</td><td>{{ M(p.price*p.qty) }}</td></tr></tbody></table>
+          <div class="inv-foot"><div class="inv-qr"><div v-html="printDoc.qr" class="qr"></div><small>امسح لمتابعة حالة جهازك</small></div>
+            <div class="inv-tot"><template v-if="printDoc.type==='invoice'"><div v-if="printDoc.r.discount"><span>خصم</span><b>-{{ M(printDoc.r.discount) }}</b></div><div class="g"><span>الإجمالي</span><b>{{ M(printDoc.r.total) }} ج</b></div><div><span>المدفوع</span><b>{{ M(printDoc.r.paid) }}</b></div><div><span>المتبقي</span><b>{{ M(printDoc.r.remaining) }}</b></div></template>
+              <template v-else><div><span>التكلفة المتوقعة</span><b>{{ M(printDoc.r.estimate) }} ج</b></div><div><span>المدفوع مقدمًا</span><b>{{ M(printDoc.r.paid) }}</b></div></template></div></div>
+          <p v-if="printDoc.r.warrantyDays" class="inv-note">الضمان {{ printDoc.r.warrantyDays }} يوم على الصيانة من تاريخ التسليم{{ printDoc.r.warrantyEnds?' (ينتهي '+fmtD(printDoc.r.warrantyEnds)+')':'' }}. لا يشمل سوء الاستخدام أو السوائل.</p>
+          <p v-if="printDoc.type==='receipt'" class="inv-note">يرجى إحضار هذا الإيصال عند الاستلام. المحل غير مسؤول عن الأجهزة بعد 30 يومًا من إشعار الاستلام.</p>
+          <div class="sign"><div>توقيع العميل</div><div>توقيع المحل</div></div>
+          <div class="inv-end">{{ printDoc.shop.name }} | طُبعت {{ fmtDT(printDoc.now) }}</div>
+        </template>
+        <template v-else-if="printDoc.type==='slip'">
+          <div class="inv-head"><div><div class="shop">{{ printDoc.shop }}</div></div><div class="inv-no"><small>شهر</small><b style="font-size:22px">{{ printDoc.month }}</b></div></div>
+          <h1 class="inv-title">قسيمة مرتب</h1><div class="inv-grid"><div><small>الموظف</small><b>{{ printDoc.row.name }}</b></div><div><small>أيام الحضور</small><b>{{ printDoc.row.presentDays }}</b></div><div><small>أيام الغياب</small><b>{{ printDoc.row.absentDays }}</b></div><div><small>تأخير (دقيقة)</small><b>{{ printDoc.row.lateMinutes }}</b></div><div><small>إضافي (دقيقة)</small><b>{{ printDoc.row.overtimeMinutes }}</b></div></div>
+          <table class="inv-table"><tbody><tr><td>الراتب الأساسي</td><td>{{ M(printDoc.row.base) }}</td></tr><tr><td>+ الإضافي</td><td>{{ M(printDoc.row.overtimePay) }}</td></tr><tr><td>- خصم التأخير</td><td>{{ M(printDoc.row.lateDeduction) }}</td></tr><tr><td>- خصم الغياب</td><td>{{ M(printDoc.row.absentDeduction) }}</td></tr><tr><td>- السلف</td><td>{{ M(printDoc.row.advances) }}</td></tr><tr class="g"><td>صافي المرتب</td><td>{{ M(printDoc.row.net) }} ج</td></tr></tbody></table>
+          <div class="sign"><div>توقيع الموظف</div><div>توقيع الإدارة</div></div><div class="inv-end">{{ printDoc.shop }} | طُبعت {{ fmtDT(printDoc.now) }}</div>
+        </template>
+        <template v-else-if="printDoc.type==='payroll'">
+          <div class="inv-head"><div><div class="shop">{{ printDoc.shop }}</div></div><div class="inv-no"><small>شهر</small><b style="font-size:22px">{{ printDoc.month }}</b></div></div><h1 class="inv-title">كشف المرتبات</h1>
+          <table class="inv-table"><thead><tr><th>الموظف</th><th>الأساسي</th><th>حضور</th><th>غياب</th><th>خصومات</th><th>إضافي</th><th>سلف</th><th>الصافي</th></tr></thead><tbody><tr v-for="p in printDoc.rows" :key="p.userId"><td>{{ p.name }}</td><td>{{ M(p.base) }}</td><td>{{ p.presentDays }}</td><td>{{ p.absentDays }}</td><td>{{ M(p.lateDeduction+p.absentDeduction) }}</td><td>{{ M(p.overtimePay) }}</td><td>{{ M(p.advances) }}</td><td><b>{{ M(p.net) }}</b></td></tr></tbody></table>
+          <div class="inv-end">{{ printDoc.shop }} | طُبعت {{ fmtDT(printDoc.now) }}</div>
+        </template>
+        <template v-else-if="printDoc.type==='attday'">
+          <div class="inv-head"><div><div class="shop">{{ printDoc.shop }}</div></div><div class="inv-no"><small>اليوم</small><b style="font-size:20px">{{ printDoc.att.day }}</b></div></div><h1 class="inv-title">كشف الحضور اليومي</h1>
+          <table class="inv-table"><thead><tr><th>الموظف</th><th>الوردية</th><th>حضور</th><th>انصراف</th><th>تأخير (د)</th><th>إضافي (د)</th></tr></thead><tbody><tr v-for="r in printDoc.att.rows" :key="r.userId"><td>{{ r.name }}</td><td>{{ r.shift }}</td><td>{{ r.onLeave?'إجازة':fmtTime(r.checkInAt) }}</td><td>{{ fmtTime(r.checkOutAt) }}</td><td>{{ r.lateMinutes }}</td><td>{{ r.overtimeMinutes }}</td></tr></tbody></table>
+          <div class="inv-end">{{ printDoc.shop }} | طُبعت {{ fmtDT(printDoc.now) }}</div>
+        </template>
       </div>
     </div>
     <div v-if="toast" class="toast">{{ toast }}</div>
   </div>
 </div>
 <script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
-<script src="/app.js?v=1"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://unpkg.com/@simplewebauthn/browser@10.0.0/dist/bundle/index.umd.min.js"></script>
+<script src="/icons.js?v=4"></script>
+<script src="/app.js?v=4"></script>
 </body>
 </html>

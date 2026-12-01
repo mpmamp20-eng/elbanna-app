@@ -198,3 +198,7 @@ h3.sec{margin:22px 4px 12px;font-size:17px;font-weight:800}
   .auth-card{padding:26px 20px 22px}
   .list{grid-template-columns:1fr}
 }
+*{scrollbar-width:thin;scrollbar-color:rgba(90,130,230,.45) transparent}
+*::-webkit-scrollbar{width:8px;height:8px}
+*::-webkit-scrollbar-thumb{background:rgba(90,130,230,.45);border-radius:8px}
+*::-webkit-scrollbar-track{background:transparent}

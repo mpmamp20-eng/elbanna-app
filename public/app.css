@@ -266,3 +266,18 @@ a.btn{text-decoration:none}.icon-btn.sm{width:36px;height:36px}
   @page{size:A4;margin:8mm}
 }
 @media (max-width:640px){.inv-grid{grid-template-columns:1fr 1fr}.paper{padding:20px 16px}.inv-foot{flex-direction:column;align-items:stretch}.two{grid-template-columns:1fr 1fr}.big-time{font-size:44px}}
+/* ===== customer tracking page ===== */
+.trk-page{align-items:flex-start;padding:18px 14px 40px}.trk{width:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.trk-brand{text-align:center;padding:10px 0 2px}.trk-brand .wordmark{font-size:64px;line-height:1.1}.trk-sub{color:var(--muted);font-weight:700;margin-top:2px;letter-spacing:.3px}
+.trk-card{padding:20px 18px}.trk-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.trk-msg{font-size:17px;font-weight:700;line-height:1.7;margin:12px 0 18px}
+.steps{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;padding-top:2px}
+.step{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;font-size:11.5px;font-weight:700;color:var(--faint)}
+.step .dot{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--input);border:2px solid var(--stroke);font-size:14px}
+.step .dot svg{width:18px;height:18px;stroke-width:2.6}
+.step.done{color:var(--txt)}.step.done .dot{background:linear-gradient(135deg,#2fe3a0,#12a874);border-color:transparent;color:#04281b;box-shadow:0 0 18px rgba(47,227,160,.5)}
+.step.cur{color:#fff}.step.cur .dot{background:linear-gradient(135deg,var(--cyan),var(--blue2));border-color:transparent;color:#fff;box-shadow:0 0 0 5px rgba(56,225,255,.18),0 0 26px rgba(56,170,255,.8);animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 9px rgba(56,225,255,.08),0 0 34px rgba(56,170,255,.9)}}
+.steps .bar{position:absolute;z-index:0;top:19px;right:10%;left:10%;height:4px;border-radius:4px;background:var(--stroke)}
+.steps .bar i{position:absolute;top:0;right:0;height:100%;border-radius:4px;background:linear-gradient(270deg,#2fe3a0,var(--cyan));box-shadow:0 0 12px rgba(56,225,255,.7);transition:width .6s}
+.trk-foot{text-align:center;color:var(--muted);font-size:13px;line-height:1.9;margin:4px 0 0}

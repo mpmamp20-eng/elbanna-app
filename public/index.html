@@ -10,7 +10,7 @@
 <title>البنا</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Reem+Kufi:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/app.css?v=7">
+<link rel="stylesheet" href="/app.css?v=10">
 <script>if(localStorage.theme==='light')document.documentElement.classList.add('light')</script>
 </head>
 <body>
@@ -21,17 +21,32 @@
   <!-- ===== first run: owner creates his own account ===== -->
   <!-- ===== login ===== -->
   <!-- public tracking page (customer scans the receipt QR) -->
-  <div v-else-if="view==='track'" class="auth"><div class="track glass">
-    <div class="wordmark" style="font-size:44px;text-align:center">البنا</div>
-    <div v-if="!D.track" class="empty">جاري التحميل…</div>
-    <div v-else-if="D.track.error" class="empty">الرابط غير صحيح</div>
+  <div v-else-if="view==='track'" class="auth trk-page"><div class="trk">
+    <div class="trk-brand"><div class="wordmark">البنا</div><div class="trk-sub">{{ D.track && D.track.shop ? D.track.shop : 'البنا للإلكترونيات' }}</div></div>
+    <div v-if="!D.track" class="glass trk-card center"><p class="sub2">جاري تحميل حالة جهازك...</p></div>
+    <div v-else-if="D.track.error" class="glass trk-card center"><h3 style="margin:6px 0">الرابط غير صحيح</h3><p class="sub2">تأكد من الرابط اللي وصلك أو كلّم المحل.</p></div>
     <template v-else>
-      <h2 style="text-align:center;margin:8px 0">أمر صيانة رقم <span class="big-no">{{ D.track.no }}</span></h2>
-      <p style="text-align:center;margin:0 0 14px;color:var(--muted)">{{ D.track.device }}</p>
-      <div class="chip big" :class="stColor(D.track.status)" style="display:block;text-align:center;margin:0 auto 16px;max-width:240px">{{ D.track.statusLabel }}</div>
-      <div v-for="e in D.track.events" :key="e.at" class="tl"><i></i><div><b>{{ e.label }}</b><small>{{ fmtDT(e.at) }}</small></div></div>
-      <p v-if="D.track.warrantyDays&&D.track.status==='delivered'" style="text-align:center;color:var(--muted)">الضمان {{ D.track.warrantyDays }} يوم من تاريخ التسليم</p>
-      <p style="text-align:center;margin-top:16px;color:var(--muted)">{{ D.track.shop }}<span v-if="D.track.shopPhone"> | {{ D.track.shopPhone }}</span></p>
+      <div class="glass trk-card">
+        <div class="trk-top"><div><div class="sub2">رقم أمر الصيانة</div><div class="big-no">{{ D.track.no }}</div></div>
+          <span class="chip big" :class="stColor(D.track.status)">{{ trkNow(D.track).label }}</span></div>
+        <p class="trk-msg">{{ trkNow(D.track).msg }}</p>
+        <div v-if="D.track.status!=='rejected'" class="steps">
+          <div v-for="(st,ix) in trkSteps" :key="st.k" class="step" :class="{done:ix<trkNow(D.track).ix,cur:ix===trkNow(D.track).ix}">
+            <div class="dot"><svg v-if="ix<trkNow(D.track).ix" class="ic" viewBox="0 0 24 24" v-html="I.check"></svg><b v-else>{{ ix+1 }}</b></div><span>{{ st.t }}</span></div>
+          <div class="bar"><i :style="{width: (trkNow(D.track).ix/(trkSteps.length-1)*100)+'%'}"></i></div>
+        </div>
+      </div>
+      <div class="glass trk-card">
+        <h4 class="sub-h" style="margin-top:0">بيانات الجهاز</h4>
+        <div class="kv"><span>نوع الجهاز</span><b>{{ D.track.type }}</b><span v-if="D.track.model">الماركة والموديل</span><b v-if="D.track.model">{{ D.track.model }}</b><span>تاريخ الاستلام</span><b>{{ fmtDT(D.track.receivedAt) }}</b><span>آخر تحديث</span><b>{{ fmtDT(D.track.updatedAt) }}</b></div>
+        <p v-if="D.track.warrantyDays&&D.track.status==='delivered'" class="notice" style="background:rgba(47,227,160,.12);color:var(--ok)">الضمان {{ D.track.warrantyDays }} يوم من تاريخ التسليم</p>
+      </div>
+      <div class="glass trk-card">
+        <h4 class="sub-h" style="margin-top:0">سجل الحالة</h4>
+        <div v-for="e in D.track.events" :key="e.at+e.status" class="tl"><i></i><div><b>{{ e.label }}</b><small>{{ fmtDT(e.at) }}</small></div></div>
+      </div>
+      <div v-if="D.track.shopPhone" class="row" style="margin:0 4px"><a class="btn" :href="'tel:'+D.track.shopPhone"><svg class="ic" viewBox="0 0 24 24" v-html="I.phone"></svg>اتصل بالمحل</a></div>
+      <p class="trk-foot">{{ D.track.shop }}<span v-if="D.track.shopPhone"> | {{ D.track.shopPhone }}</span><br>الصفحة دي بتعرض حالة جهازك بس</p>
     </template></div></div>
 
   <div v-else-if="view==='login'||view==='setup'" class="auth">
@@ -493,7 +508,7 @@
       <div v-else-if="S.name==='cusview'" class="glass sheet">
         <div class="grab"></div>
         <div class="emp-h"><div class="avatar">{{ S.d.c.name.charAt(0) }}</div><div style="flex:1"><h2 style="margin:0">{{ S.d.c.name }}</h2><div class="sub2">عميل رقم {{ S.d.c.no }} | {{ CAT[S.d.c.category] }}</div></div></div>
-        <div class="row"><a class="btn sm" :href="'tel:'+S.d.c.phone"><svg class="ic" viewBox="0 0 24 24" v-html="I.phone"></svg>اتصال</a><a class="btn sm wa" :href="wa(S.d.c.phone,'مرحبًا '+S.d.c.name)" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 24 24" v-html="I.chat"></svg>واتساب</a>
+        <div class="row"><a class="btn sm" :href="'tel:'+S.d.c.phone"><svg class="ic" viewBox="0 0 24 24" v-html="I.phone"></svg>اتصال</a><a class="btn sm wa" :href="waCus(S.d.c,S.d.repairs)" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 24 24" v-html="I.chat"></svg>واتساب</a>
           <button v-if="can('customers.edit')" class="btn sm ghost" @click="openCus(S.d.c)"><svg class="ic" viewBox="0 0 24 24" v-html="I.edit"></svg>تعديل</button><button v-if="can('repairs.create')" class="btn sm ghost" @click="openRepair(S.d.c)"><svg class="ic" viewBox="0 0 24 24" v-html="I.wrench"></svg>جهاز جديد</button></div>
         <p class="sub2" dir="ltr" style="text-align:right">{{ S.d.c.phone }}</p><p v-if="S.d.c.address" class="sub2">{{ S.d.c.address }}</p><p v-if="S.d.c.notes" class="sub2">{{ S.d.c.notes }}</p>
         <h3 class="sec">سجل الصيانة والفواتير ({{ S.d.repairs.length }})</h3>
@@ -647,7 +662,7 @@
 <script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://unpkg.com/@simplewebauthn/browser@10.0.0/dist/bundle/index.umd.min.js"></script>
-<script src="/icons.js?v=7"></script>
-<script src="/app.js?v=7"></script>
+<script src="/icons.js?v=10"></script>
+<script src="/app.js?v=10"></script>
 </body>
 </html>

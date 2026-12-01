@@ -180,10 +180,17 @@ router.post('/repairs/:id/pay', requirePerm('repairs.status'), async (req, res) 
 
 // public tracking page data (customer scans the QR on the receipt). No private info.
 const pub = express.Router();
+// Public tracking: no login, so keep it tiny. Unguessable token (72 bits), format check, per-IP rate limit, no caching, no indexing.
+const hits = new Map();
 pub.get('/track/:token', async (req, res) => {
+  res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' });
+  const now = Date.now(), ip = req.ip, h = (hits.get(ip) || []).filter((t) => now - t < 600000); h.push(now); hits.set(ip, h);
+  if (hits.size > 5000) hits.clear();
+  if (h.length > 60) return res.status(429).json({ error: 'too_many' });
+  if (!/^[a-f0-9]{18}$/.test(String(req.params.token))) return res.status(404).json({ error: 'not_found' });
   const r = await prisma.repair.findUnique({ where: { token: String(req.params.token) } });
   if (!r) return res.status(404).json({ error: 'not_found' });
   const [events, s] = await Promise.all([prisma.repairEvent.findMany({ where: { repairId: r.id }, orderBy: { createdAt: 'asc' } }), settings.getAll()]);
-  res.json({ no: r.no, status: r.status, statusLabel: STATUS[r.status], device: (r.brand === 'أخرى' ? r.brandOther : r.brand) + (r.model ? ' ' + r.model : ''), shop: s.shopName, shopPhone: s.shopPhone, events: events.map((e) => ({ status: e.status, label: STATUS[e.status], at: e.createdAt })), warrantyDays: r.warrantyDays, deliveredAt: r.deliveredAt });
+  res.json({ no: r.no, status: r.status, statusLabel: STATUS[r.status], device: (r.brand === 'أخرى' ? r.brandOther : r.brand) + (r.model ? ' ' + r.model : ''), type: r.brand === 'أخرى' ? (r.brandOther || 'أخرى') : r.brand, model: r.model || '', receivedAt: r.createdAt, updatedAt: events.length ? events[events.length - 1].createdAt : r.createdAt, shop: s.shopName, shopPhone: s.shopPhone, events: events.map((e) => ({ status: e.status, label: STATUS[e.status], at: e.createdAt })), warrantyDays: r.warrantyDays, deliveredAt: r.deliveredAt });
 });
 module.exports = { router, pub };

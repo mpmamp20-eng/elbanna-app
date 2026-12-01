@@ -34,6 +34,8 @@ const CAT = { vip: 'VIP', retail: 'قطاعي', wholesale: 'جملة', semi: 'ن
 const RST = { received: 'تم الاستلام', inspected: 'تم الفحص', repaired: 'تم الإصلاح', delivered: 'تم التسليم', rejected: 'ملغي / مرفوض' };
 const BRANDS = ['شاشة LED','شاشة LCD','شاشة OLED / QLED','تلفزيون سمارت','شاشة كمبيوتر (مونيتور)','شاشة عرض / ديجيتال ساينج','بروجيكتور','ريسيفر / ديكودر','أخرى'];
 const PARTS_SUGGEST = ['بانيل (Panel) شاشة','T-con (بوردة التحكم)','بوردة باور (Power Board)','بوردة مين (Main Board)','شرائط إضاءة خلفية (Backlight LED)','سوبلاي / ترانس','بوردة Inverter','كابلات LVDS / FFC','ريموت كنترول','سماعات / سبيكر','مفاتيح وأزرار','ستاند / قاعدة'];
+const trkSteps = [{ k: 'received', t: 'تم الاستلام' }, { k: 'inspected', t: 'تم الفحص' }, { k: 'repair', t: 'تحت الإصلاح' }, { k: 'ready', t: 'جاهز للاستلام' }, { k: 'delivered', t: 'تم التسليم' }];
+const trkNow = (t) => { const m = { received: [0, 'تم الاستلام', 'استلمنا جهازك وهنبدأ الفحص قريبًا.'], inspected: [2, 'تحت الإصلاح', 'تم فحص جهازك وهو الآن تحت الإصلاح.'], repaired: [3, 'جاهز للاستلام', 'جهازك جاهز. تقدر تعدي علينا تستلمه.'], delivered: [4, 'تم التسليم', 'تم تسليم الجهاز. شكرًا لثقتك فينا.'], rejected: [0, 'ملغي', 'تم إلغاء أمر الصيانة. كلّمنا لو محتاج تفاصيل.'] }[t.status] || [0, t.statusLabel, '']; return { ix: m[0], label: m[1], msg: m[2] }; };
 const wa = (phone, text) => { let p = String(phone || '').replace(/[^0-9]/g, ''); if (p.startsWith('00')) p = p.slice(2); else if (p.startsWith('0')) p = '20' + p.slice(1); return 'https://wa.me/' + p + '?text=' + encodeURIComponent(text); };
 const M = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('ar-EG');
 const qrSvg = (text) => { try { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ scalable: true, margin: 0 }); } catch (e) { return ''; } };
@@ -237,8 +239,26 @@ createApp({
     const delPart = (p) => run(async () => { await api('/repairs/' + S.d.r.id + '/parts/' + p.id, { method: 'DELETE' }); await refreshRepair(); if (can('parts.view')) L.parts(); });
     const payRepair = () => run(async () => { await api('/repairs/' + S.d.r.id + '/pay', { method: 'POST', body: { amount: +S.d.pay } }); S.d.pay = ''; await refreshRepair(); }, 'تم تسجيل الدفعة');
     const trackUrl = (r) => location.origin + '/t/' + r.token;
-    const devName = (r) => (r.brandLabel || r.brand) + (r.model ? ' ' + r.model : '');
-    const waStatus = (r, shop) => wa(r.customer.phone, `مرحبًا ${r.customer.name}،\nجهازك ${devName(r)} (أمر رقم ${r.no}) حالته الآن: ${RST[r.status]}.${r.status === 'repaired' && r.remaining ? '\nالمتبقي ' + M(r.remaining) + ' جنيه.' : ''}\nتابع حالة جهازك: ${trackUrl(r)}\n${(shop && shop.name) || 'البنا'}`);
+    const devName = (r) => (r.brandLabel || (r.brand === 'أخرى' && r.brandOther ? r.brandOther : r.brand)) + (r.model ? ' ' + r.model : '');
+    const SHOP = (shop) => (shop && shop.name) || (D.settings && D.settings.shopName) || 'البنا للإلكترونيات';
+    const STMSG = { received: 'تم استلام الجهاز وهنبدأ الفحص قريبًا', inspected: 'تم فحص الجهاز وجاري تجهيز الإصلاح', repaired: 'تم إصلاح الجهاز وهو جاهز للاستلام', delivered: 'تم تسليم الجهاز. شكرًا لثقتك فينا', rejected: 'تم إلغاء الأمر' };
+    const STHEAD = { received: 'تم استلام جهازك', inspected: 'تم فحص جهازك', repaired: 'تم إصلاح جهازك وهو جاهز للاستلام', delivered: 'تم تسليم جهازك. شكرًا لثقتك فينا', rejected: 'تم إلغاء أمر الصيانة' };
+    const firstName = (n) => String(n || '').trim().split(/\s+/)[0] || '';
+    const statusMsg = (r, shop) => {
+      const lines = [`مرحبًا ${firstName(r.customer.name)}، ${STHEAD[r.status] || RST[r.status]}`, `من ${SHOP(shop)}`, '', `رقم الأمر: ${r.no}`, `الجهاز: ${devName(r)}`, `الحالة: ${RST[r.status]}`];
+      if (r.remaining > 0 && r.status !== 'rejected') lines.push(`المتبقي للدفع: ${M(r.remaining)} جنيه`);
+      lines.push('', 'تابع حالة جهازك من هنا:', trackUrl(r), '', SHOP(shop));
+      return lines.join('\n');
+    };
+    const waStatus = (r, shop) => wa(r.customer.phone, statusMsg(r, shop));
+    const cusMsg = (c, repairs) => {
+      const list = (repairs || []).filter((x) => x.status !== 'rejected'); const cur = list.filter((x) => x.status !== 'delivered');
+      const lines = [`مرحبًا ${firstName(c.name)}${cur.length === 1 ? '، ' + (STHEAD[cur[0].status] || RST[cur[0].status]) : ''}`, `من ${SHOP()}`];
+      cur.forEach((x) => lines.push('', `رقم الأمر: ${x.no}`, `الجهاز: ${devName(x)}`, `الحالة: ${RST[x.status]}`, 'تابع حالة جهازك:', trackUrl(x)));
+      lines.push('', SHOP());
+      return lines.join('\n');
+    };
+    const waCus = (c, repairs) => wa(c.phone, cusMsg(c, repairs));
     // parts
     const openPart = (p) => open('part', p ? { ...p } : { name: '', sku: '', qty: 0, minQty: 2, cost: '', price: '' });
     const savePart = () => run(async () => { const b = { name: S.d.name, sku: S.d.sku, qty: S.d.qty, minQty: S.d.minQty, cost: S.d.cost, price: S.d.price }; if (S.d.id) await api('/parts/' + S.d.id, { method: 'PATCH', body: b }); else await api('/parts', { method: 'POST', body: b }); close(); await load('parts'); }, 'تم الحفظ');
@@ -271,11 +291,11 @@ createApp({
     onMounted(() => { boot(); if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); });
     const doPrint = () => window.print();
     return { I, doPrint, view, page, mode, menu, busy, err, show, toast, light, me, home, unread, notice, f, pw, D, Q, S, notifs, printDoc, soundOn, pushState, isOwner, can, vis, hasCus, bottom, side, moreList, pageTitle, initial,
-      fmtTime, fmtDT, fmtD, mins, stColor, M, LEAVE, ST, CAT, RST, BRANDS, PARTS_SUGGEST, catKeys, hasPk,
+      fmtTime, fmtDT, fmtD, mins, stColor, M, LEAVE, ST, CAT, RST, BRANDS, trkSteps, trkNow, PARTS_SUGGEST, catKeys, hasPk,
       go, setMode, doLogin, doSetup, logout, toggleTheme, passkeyLogin, addPasskey, delPasskey, changePw, setIdle, toggleSound, enablePush, beep,
       open, close, openEmp, togglePerm, saveEmp, toggleActive, resetPw, revoke, saveWorkplace, punch, openLeave, saveLeave, openAdv, saveAdv, decide, openReport, saveReport,
       openTask, saveTask, doneTask, delTask, openCustody, saveCustody, settleCustody, openAnn, saveAnn, delAnn, openRate, saveRate,
-      openCus, saveCus, showCus, delCus, openRepair, lookup, saveRepair, showRepair, setStatus, saveMoney, addPart, delPart, payRepair, trackUrl, devName, waStatus, wa,
+      openCus, saveCus, showCus, delCus, openRepair, lookup, saveRepair, showRepair, setStatus, saveMoney, addPart, delPart, payRepair, trackUrl, devName, waStatus, statusMsg, waCus, cusMsg, wa,
       delPartItem, delRepair, openEditRep, saveEditRep, restoreItem, openPart, savePart, openTxn, saveTxn, delTxn, openClose, saveClose, saveSettings, download, openNotifs, openNotif, printInvoice, printSlip, printPayroll, printAttendance, closePrint, L, load };
   },
 }).mount('#app');

@@ -1,5 +1,5 @@
-const CACHE = 'elbanna-shell-v4';
-const SHELL = ['/', '/app.css?v=4', '/app.js?v=4', '/icons.js?v=4', '/icons/icon-192.png'];
+const CACHE = 'elbanna-shell-v5';
+const SHELL = ['/', '/app.css?v=5', '/app.js?v=5', '/icons.js?v=5', '/icons/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 // network first for everything; the cache is only a fallback so the app shell opens offline

@@ -253,7 +253,7 @@ createApp({
     const openNotifs = async () => { notifs.show = true; menu.value = false; try { notifs.list = (await api('/notifications')).notifications; await api('/notifications/read-all', { method: 'POST' }); unread.value = 0; lastUnread = 0; if (home.value) home.value.unread = 0; } catch (e) { guard(e); } };
     const openNotif = (n) => { notifs.show = false; const k = { attendance: 'attendance', leave: 'requests', advance: 'requests', report: 'reports', task: 'tasks', repair: 'repairs', stock: 'parts', money: 'cash', custody: 'custody', announce: 'announce' }[n.link || n.kind]; if (k && vis(k)) { mode.value = PAGES[k].m; go(k); } };
     // printing
-    const printNow = (doc) => { printDoc.value = doc; setTimeout(() => window.print(), 250); };
+    const printNow = (doc) => { printDoc.value = doc;  };
     const printInvoice = (kind) => { const d = S.d; printNow({ type: kind, r: d.r, shop: d.shop, qr: qrSvg(trackUrl(d.r)), now: new Date() }); };
     const printSlip = (row) => printNow({ type: 'slip', row, month: Q.month, shop: (D.settings && D.settings.shopName) || 'البنا للإلكترونيات', now: new Date() });
     const printPayroll = () => printNow({ type: 'payroll', rows: D.payroll, month: Q.month, shop: (D.settings && D.settings.shopName) || 'البنا للإلكترونيات', now: new Date() });

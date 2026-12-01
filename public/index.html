@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#040a1c">
+<title>البنا</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Reem+Kufi:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css?v=1">
+<script>if(localStorage.theme==='light')document.documentElement.classList.add('light')</script>
+</head>
+<body>
+<div class="backdrop"><div class="orb a"></div><div class="orb b"></div></div>
+<div id="app" v-cloak>
+  <div v-if="view==='loading'" class="loading"><div class="spin"></div></div>
+
+  <!-- ===== first run: owner creates his own account ===== -->
+  <!-- ===== login ===== -->
+  <div v-else-if="view==='login'||view==='setup'" class="auth">
+    <div class="auth-wrap">
+      <div class="auth-art">
+        <svg class="shield" viewBox="0 0 300 300" aria-hidden="true">
+          <defs>
+            <linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fd0ff"/><stop offset="1" stop-color="#2b5cff"/></linearGradient>
+            <linearGradient id="sf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b8bff" stop-opacity=".55"/><stop offset="1" stop-color="#0a1f6b" stop-opacity=".35"/></linearGradient>
+            <filter id="gl" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <ellipse class="ring" cx="150" cy="168" rx="132" ry="42" fill="none" stroke="url(#sg)" stroke-width="2.5" stroke-dasharray="6 10" opacity=".85" filter="url(#gl)"/>
+          <g class="pulse" filter="url(#gl)">
+            <path d="M150 28 L238 60 V142 C238 200 198 244 150 268 C102 244 62 200 62 142 V60 Z" fill="url(#sf)" stroke="url(#sg)" stroke-width="5" stroke-linejoin="round"/>
+            <path d="M150 48 L222 74 V142 C222 190 190 228 150 248 C110 228 78 190 78 142 V74 Z" fill="none" stroke="#9fd8ff" stroke-opacity=".35" stroke-width="2"/>
+          </g>
+          <g transform="translate(150 150)">
+            <rect x="-30" y="-6" width="60" height="50" rx="10" fill="#bfe4ff" stroke="url(#sg)" stroke-width="3"/>
+            <path d="M-17 -6 V-22 a17 17 0 0 1 34 0 V-6" fill="none" stroke="#bfe4ff" stroke-width="9" stroke-linecap="round"/>
+            <circle cx="0" cy="15" r="6" fill="#1b4fd8"/><rect x="-2.5" y="17" width="5" height="14" rx="2.5" fill="#1b4fd8"/>
+          </g>
+        </svg>
+        <div class="wordmark">البنا</div>
+        <p>{{ view==='setup' ? 'مرحبًا بك. جهّز حسابك للبدء' : 'أهلًا بك من جديد' }}</p>
+      </div>
+
+      <form class="glass auth-card" @submit.prevent="view==='setup'?doSetup():doLogin()" autocomplete="on">
+        <template v-if="view==='login'">
+          <h1>تسجيل الدخول</h1>
+          <p class="sub">أدخل بيانات حسابك للمتابعة</p>
+          <label class="field"><span class="lead"><svg class="ic" viewBox="0 0 24 24" v-html="I.user"></svg></span>
+            <input v-model.trim="f.username" name="username" placeholder="اسم المستخدم" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+          <label class="field"><span class="lead"><svg class="ic" viewBox="0 0 24 24" v-html="I.lock"></svg></span>
+            <input v-model="f.password" name="password" :type="show?'text':'password'" placeholder="كلمة المرور" autocomplete="current-password" required>
+            <button type="button" class="trail" @click="show=!show" aria-label="إظهار"><svg class="ic" viewBox="0 0 24 24" v-html="show?I.eyeoff:I.eye"></svg></button></label>
+          <p class="err">{{ err }}</p>
+          <button class="btn block" :disabled="busy"><span>دخول</span><svg class="ic" viewBox="0 0 24 24" v-html="I.login"></svg></button>
+        </template>
+        <template v-else>
+          <h1>إعداد حساب المالك</h1>
+          <p class="sub">اختر اسم المستخدم وكلمة المرور الخاصة بك</p>
+          <label class="field"><span class="lead"><svg class="ic" viewBox="0 0 24 24" v-html="I.user"></svg></span>
+            <input v-model.trim="f.displayName" placeholder="الاسم الظاهر" autocomplete="name" required></label>
+          <label class="field"><span class="lead"><svg class="ic" viewBox="0 0 24 24" v-html="I.at"></svg></span>
+            <input v-model.trim="f.username" name="username" placeholder="اسم المستخدم (إنجليزي)" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" style="text-align:right" required></label>
+          <label class="field"><span class="lead"><svg class="ic" viewBox="0 0 24 24" v-html="I.lock"></svg></span>
+            <input v-model="f.password" name="password" :type="show?'text':'password'" placeholder="كلمة المرور (8 أحرف على الأقل)" autocomplete="new-password" required>
+            <button type="button" class="trail" @click="show=!show" aria-label="إظهار"><svg class="ic" viewBox="0 0 24 24" v-html="show?I.eyeoff:I.eye"></svg></button></label>
+          <label class="field"><span class="lead"><svg class="ic" viewBox="0 0 24 24" v-html="I.lock"></svg></span>
+            <input v-model="f.password2" :type="show?'text':'password'" placeholder="أعد كتابة كلمة المرور" autocomplete="new-password" required></label>
+          <p class="hint">من المرة الجاية التطبيق هيطلب الدخول بهذه البيانات. بعدها تضيف حسابات الموظفين من داخل التطبيق.</p>
+          <p class="err">{{ err }}</p>
+          <button class="btn block" :disabled="busy"><span>حفظ وبدء الاستخدام</span><svg class="ic" viewBox="0 0 24 24" v-html="I.check"></svg></button>
+        </template>
+        <div class="divider"><span>أو</span></div>
+        <div class="secure"><svg class="ic" viewBox="0 0 24 24" v-html="I.shield"></svg><span>بوابة آمنة ومحمية</span></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== app ===== -->
+  <div v-else class="shell">
+    <div v-if="menu" class="scrim" @click="menu=false"></div>
+    <aside class="side" :class="{open:menu}">
+      <div class="brand"><div class="wordmark">البنا</div></div>
+      <nav>
+        <button v-for="n in nav" :key="n.k" class="nav-i" :class="{on:page===n.k}" @click="go(n.k)"><svg class="ic" viewBox="0 0 24 24" v-html="I[n.i]"></svg><span>{{ n.t }}</span></button>
+      </nav>
+      <div class="grow"></div>
+      <button class="nav-i" @click="toggleTheme"><svg class="ic" viewBox="0 0 24 24" v-html="light?I.moon:I.sun"></svg><span>{{ light?'الوضع الداكن':'الوضع الفاتح' }}</span></button>
+      <button class="nav-i" @click="logout"><svg class="ic" viewBox="0 0 24 24" v-html="I.logout"></svg><span>تسجيل الخروج</span></button>
+    </aside>
+
+    <main class="main">
+      <header class="top">
+        <button class="icon-btn menu-btn" @click="menu=true" aria-label="القائمة"><svg class="ic" viewBox="0 0 24 24" v-html="I.menu"></svg></button>
+        <div class="who"><div class="avatar">{{ initial }}</div><div class="nm"><b>{{ me.displayName }}</b><div style="font-size:12px;color:var(--muted)">{{ me.role==='owner'?'المالك':(me.jobTitle||'موظف') }}</div></div></div>
+        <span style="flex:1"></span>
+        <button class="icon-btn" @click="openNotifs" aria-label="الإشعارات"><svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg><span v-if="unread" class="dot">{{ unread>9?'9+':unread }}</span></button>
+      </header>
+
+      <!-- home -->
+      <section v-if="page==='home'">
+        <div class="glass welcome">
+          <div>
+            <h2>مرحبًا بك 👋<br>{{ me.displayName }}</h2>
+            <div class="status"><i></i>متصل الآن</div>
+          </div>
+          <svg class="spark" viewBox="0 0 160 90" aria-hidden="true"><defs><linearGradient id="spl" x1="0" x2="1"><stop offset="0" stop-color="#2b8bff"/><stop offset="1" stop-color="#38e1ff"/></linearGradient></defs>
+            <g fill="url(#spl)" opacity=".9"><rect x="8" y="58" width="18" height="26" rx="5"/><rect x="40" y="44" width="18" height="40" rx="5"/><rect x="72" y="50" width="18" height="34" rx="5"/><rect x="104" y="28" width="18" height="56" rx="5"/></g>
+            <path d="M6 48 L48 34 L82 40 L132 8" fill="none" stroke="#38e1ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M122 6 L134 7 L131 19" fill="none" stroke="#38e1ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div v-if="!home" class="empty">جاري التحميل…</div>
+        <template v-else-if="home.role==='owner'">
+          <div class="kpis">
+            <div class="kpi k-purple"><svg class="ic" viewBox="0 0 24 24" v-html="I.users"></svg><div class="n">{{ home.total }}</div><div class="t">إجمالي الموظفين</div></div>
+            <div class="kpi k-green"><svg class="ic" viewBox="0 0 24 24" v-html="I.check"></svg><div class="n">{{ home.present }}</div><div class="t">حضروا اليوم</div></div>
+            <div class="kpi k-orange"><svg class="ic" viewBox="0 0 24 24" v-html="I.clock"></svg><div class="n">{{ home.absent }}</div><div class="t">لم يسجلوا حضور</div></div>
+            <div class="kpi k-blue"><svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg><div class="n">{{ home.unread }}</div><div class="t">إشعارات جديدة</div></div>
+          </div>
+          <h3 class="sec">اختصارات</h3>
+          <div class="tiles">
+            <button class="glass tile" @click="openEmp(null)"><svg class="ic" viewBox="0 0 24 24" v-html="I.userplus"></svg>إضافة موظف</button>
+            <button class="glass tile" @click="go('employees')"><svg class="ic" viewBox="0 0 24 24" v-html="I.users"></svg>الموظفون</button>
+            <button class="glass tile" @click="openNotifs"><svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg>الإشعارات</button>
+            <button class="glass tile" @click="go('settings')"><svg class="ic" viewBox="0 0 24 24" v-html="I.sliders"></svg>الإعدادات</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="kpis">
+            <div class="kpi k-green"><svg class="ic" viewBox="0 0 24 24" v-html="I.check"></svg><div class="n">{{ home.checkInAt?'✓':'—' }}</div><div class="t">{{ home.checkInAt?'تم تسجيل الحضور':'لم تسجل حضور' }}</div></div>
+            <div class="kpi k-blue"><svg class="ic" viewBox="0 0 24 24" v-html="I.clock"></svg><div class="n" style="font-size:28px">{{ home.checkInAt?fmtTime(home.checkInAt):'--:--' }}</div><div class="t">وقت الحضور</div></div>
+            <div class="kpi k-orange"><svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg><div class="n">{{ home.unread }}</div><div class="t">إشعارات جديدة</div></div>
+            <div class="kpi k-purple"><svg class="ic" viewBox="0 0 24 24" v-html="I.shield"></svg><div class="n">{{ home.permCount }}</div><div class="t">صلاحياتي</div></div>
+          </div>
+          <h3 class="sec">اختصارات</h3>
+          <div class="tiles">
+            <button class="glass tile" @click="openNotifs"><svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg>الإشعارات</button>
+            <button class="glass tile" @click="go('settings')"><svg class="ic" viewBox="0 0 24 24" v-html="I.sliders"></svg>الإعدادات</button>
+          </div>
+        </template>
+      </section>
+
+      <!-- employees (owner) -->
+      <section v-else-if="page==='employees'">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+          <h2 style="margin:0;font-size:24px">الموظفون</h2>
+          <button class="btn sm" @click="openEmp(null)"><svg class="ic" viewBox="0 0 24 24" v-html="I.plus"></svg>موظف جديد</button>
+        </div>
+        <div v-if="!emps.length" class="glass empty">لسه مفيش موظفين. اضغط "موظف جديد" وحدد اسم المستخدم وكلمة المرور والصلاحيات.</div>
+        <div class="list">
+          <div v-for="e in emps" :key="e.id" class="glass card" @click="openEmp(e)" style="cursor:pointer">
+            <div class="emp-h"><div class="avatar">{{ e.displayName.charAt(0) }}</div>
+              <div style="flex:1;min-width:0"><b>{{ e.displayName }}</b><div class="u">@{{ e.username }}</div></div>
+              <span class="chip" :class="e.isActive?'on':'off'">{{ e.isActive?'فعّال':'موقوف' }}</span></div>
+            <div class="meta"><span v-if="e.jobTitle">{{ e.jobTitle }}</span><span v-if="e.phone" dir="ltr">{{ e.phone }}</span><span>{{ e.permissions.length }} صلاحية</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- settings -->
+      <section v-else-if="page==='settings'">
+        <h2 style="margin:0 0 14px;font-size:24px">الإعدادات</h2>
+        <div class="glass card">
+          <div class="set-row"><div><b>{{ me.displayName }}</b><div style="color:var(--muted);font-size:13px;direction:ltr;text-align:right">@{{ me.username }}</div></div><span class="chip">{{ me.role==='owner'?'المالك':'موظف' }}</span></div>
+          <div class="set-row"><span>الوضع الفاتح</span><button class="sw" :class="{on:light}" @click="toggleTheme" aria-label="الوضع الفاتح"></button></div>
+        </div>
+        <h3 class="sec">تغيير كلمة المرور</h3>
+        <form class="glass card" @submit.prevent="changePw" autocomplete="off">
+          <label class="field plain"><input v-model="pw.cur" type="password" placeholder="كلمة المرور الحالية" autocomplete="current-password" required></label>
+          <label class="field plain"><input v-model="pw.n1" type="password" placeholder="كلمة المرور الجديدة (8 أحرف على الأقل)" autocomplete="new-password" required></label>
+          <p v-if="pw.msg" :class="pw.ok?'ok-msg':'err'">{{ pw.msg }}</p>
+          <button class="btn block">حفظ كلمة المرور</button>
+        </form>
+        <div style="margin-top:16px"><button class="btn ghost block" @click="logout"><svg class="ic" viewBox="0 0 24 24" v-html="I.logout"></svg>تسجيل الخروج</button></div>
+      </section>
+    </main>
+
+    <nav class="bottom">
+      <button v-for="n in nav" :key="n.k" :class="{on:page===n.k}" @click="go(n.k)"><svg class="ic" viewBox="0 0 24 24" v-html="I[n.i]"></svg><span>{{ n.t }}</span></button>
+    </nav>
+
+    <!-- employee sheet -->
+    <div v-if="emp.show" class="overlay" @click.self="emp.show=false">
+      <form class="glass sheet" @submit.prevent="saveEmp">
+        <div class="grab"></div>
+        <h2>{{ emp.id?'بيانات الموظف':'موظف جديد' }}</h2>
+        <p style="color:var(--muted);margin:0 0 16px;font-size:14px">{{ emp.id?'عدّل البيانات والصلاحيات':'حدد اسم المستخدم وكلمة المرور اللي هيدخل بيهم' }}</p>
+        <label class="field plain"><input v-model.trim="emp.displayName" placeholder="اسم الموظف" required></label>
+        <label v-if="!emp.id" class="field plain"><input v-model.trim="emp.username" placeholder="اسم المستخدم (إنجليزي)" dir="ltr" style="text-align:right" autocapitalize="none" spellcheck="false" required></label>
+        <label v-if="!emp.id" class="field plain"><input v-model="emp.password" type="text" placeholder="كلمة المرور (8 أحرف على الأقل)" dir="ltr" style="text-align:right" autocomplete="off" required></label>
+        <label class="field plain"><input v-model.trim="emp.jobTitle" placeholder="المسمى الوظيفي (اختياري)"></label>
+        <label class="field plain"><input v-model.trim="emp.phone" placeholder="رقم التليفون (اختياري)" inputmode="tel" dir="ltr" style="text-align:right"></label>
+        <div v-for="g in cat" :key="g.key" class="pgroup"><h4>{{ g.ar }}</h4>
+          <button type="button" v-for="it in g.items" :key="it[0]" class="perm" @click="togglePerm(it[0])"><span>{{ it[1] }}</span><span class="sw" :class="{on:emp.perms.includes(it[0])}"></span></button>
+        </div>
+        <p class="err">{{ emp.err }}</p>
+        <div class="row"><button class="btn" :disabled="busy">{{ emp.id?'حفظ':'إنشاء الحساب' }}</button><button type="button" class="btn ghost" @click="emp.show=false">إلغاء</button></div>
+        <template v-if="emp.id">
+          <div class="row"><button type="button" class="btn ghost sm" @click="emp.reset=!emp.reset">تغيير كلمة المرور</button>
+            <button type="button" class="btn ghost sm" @click="revoke">تسجيل خروج من كل الأجهزة</button></div>
+          <label v-if="emp.reset" class="field plain" style="margin-top:12px"><input v-model="emp.newpw" type="text" placeholder="كلمة المرور الجديدة" dir="ltr" style="text-align:right" autocomplete="off">
+          </label>
+          <button v-if="emp.reset" type="button" class="btn sm block" @click="resetPw">حفظ كلمة المرور الجديدة</button>
+          <div class="row"><button type="button" class="btn sm" :class="emp.isActive?'danger':''" @click="toggleActive">{{ emp.isActive?'إيقاف الحساب':'تفعيل الحساب' }}</button></div>
+        </template>
+      </form>
+    </div>
+
+    <!-- notifications -->
+    <div v-if="notifs.show" class="overlay" @click.self="notifs.show=false">
+      <div class="glass sheet"><div class="grab"></div><h2>الإشعارات</h2>
+        <div v-if="!notifs.list.length" class="empty">لا توجد إشعارات</div>
+        <div v-for="n in notifs.list" :key="n.id" class="notif"><span v-if="!n.readAt" class="nd"></span><div><b>{{ n.title }}</b><div v-if="n.body">{{ n.body }}</div><small>{{ fmtDT(n.createdAt) }}</small></div></div>
+      </div>
+    </div>
+    <div v-if="toast" class="toast">{{ toast }}</div>
+  </div>
+</div>
+<script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
+<script src="/app.js?v=1"></script>
+</body>
+</html>

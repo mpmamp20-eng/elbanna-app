@@ -1,0 +1,76 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String       @id @default(cuid())
+  username           String       @unique
+  passwordHash       String
+  displayName        String
+  role               String       @default("employee") // owner | employee
+  isActive           Boolean      @default(true)
+  phone              String?
+  jobTitle           String?
+  permissions        String[]     @default([])
+  createdAt          DateTime     @default(now())
+  lastLoginAt        DateTime?
+  sessions           Session[]
+  attendance         Attendance[]
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+  userAgent  String?
+  @@index([userId])
+}
+
+model Attendance {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day        String    // YYYY-MM-DD, Africa/Cairo
+  checkInAt  DateTime?
+  checkOutAt DateTime?
+  status     String    @default("present")
+  lateMinutes Int      @default(0)
+  @@unique([userId, day])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  userName  String?
+  action    String
+  entity    String?
+  entityId  String?
+  meta      Json?
+  createdAt DateTime @default(now())
+  @@index([createdAt])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  toUserId  String?   // null = every owner
+  title     String
+  body      String?
+  kind      String    @default("info")
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  @@index([toUserId, createdAt])
+}
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}

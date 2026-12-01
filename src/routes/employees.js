@@ -69,4 +69,28 @@ router.post('/:id/revoke-sessions', async (req, res) => {
   await audit(req, { action: 'employee_sessions_revoked', entity: 'user', entityId: req.params.id });
   res.json({ closed: r.count });
 });
+
+// permanent delete: removes the account and ALL of that employee's personal history. Cash ledger rows (Txn) stay but lose the link.
+router.post('/:id/purge', async (req, res) => {
+  const u = await prisma.user.findUnique({ where: { id: req.params.id } });
+  if (!u || u.role !== 'employee') return res.status(404).json({ error: 'not_found' });
+  if (String((req.body && req.body.confirm) || '').trim() !== u.displayName.trim()) return res.status(400).json({ error: 'confirm_mismatch' });
+  const w = { userId: u.id };
+  const counts = {};
+  await prisma.$transaction(async (tx) => {
+    counts.attendance = (await tx.attendance.deleteMany({ where: w })).count;
+    counts.leaves = (await tx.leave.deleteMany({ where: w })).count;
+    counts.advances = (await tx.advance.deleteMany({ where: w })).count;
+    counts.reports = (await tx.dailyReport.deleteMany({ where: w })).count;
+    counts.custody = (await tx.custody.deleteMany({ where: w })).count;
+    counts.ratings = (await tx.rating.deleteMany({ where: w })).count;
+    counts.tasks = (await tx.task.deleteMany({ where: { assignedTo: u.id } })).count;
+    await tx.opLog.deleteMany({ where: w });
+    await tx.notification.deleteMany({ where: { toUserId: u.id } }).catch(() => {});
+    await tx.txn.updateMany({ where: w, data: { userId: null } });
+    await tx.user.delete({ where: { id: u.id } }); // sessions, passkeys, push subscriptions cascade
+  });
+  await audit(req, { action: 'employee_purged', entity: 'user', entityId: u.id, meta: { name: u.displayName, username: u.username, counts } });
+  res.json({ ok: true, counts });
+});
 module.exports = router;

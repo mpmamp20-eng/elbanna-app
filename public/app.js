@@ -361,6 +361,7 @@ createApp({
       if (d.id) await api('/employees/' + d.id, { method: 'PATCH', body }); else await api('/employees', { method: 'POST', body: { ...body, username: d.username, password: d.password } }); close(); await load('team'); }, 'تم الحفظ'); };
     const toggleActive = () => run(async () => { await api('/employees/' + S.d.id, { method: 'PATCH', body: { isActive: !S.d.isActive } }); close(); await load('team'); }, 'تم');
     const resetPw = () => run(async () => { await api('/employees/' + S.d.id + '/reset-password', { method: 'POST', body: { password: S.d.newpw } }); S.d.reset = false; S.d.newpw = ''; }, 'تم تغيير كلمة المرور');
+    const purgeEmp = () => run(async () => { await api('/employees/' + S.d.id + '/purge', { method: 'POST', body: { confirm: S.d.delName } }); close(); await load('team'); }, 'تم حذف الموظف نهائيًا');
     const revoke = () => run(() => api('/employees/' + S.d.id + '/revoke-sessions', { method: 'POST' }), 'تم تسجيل الخروج من كل الأجهزة');
 
     // attendance
@@ -497,9 +498,9 @@ createApp({
     return { I, doPrint, view, page, mode, menu, busy, err, show, toast, light, me, home, unread, notice, f, pw, D, Q, S, notifs, printDoc, soundOn, pushState, net, flushQ, bioOk, pushTest, canOffline, upd, doUpdate, dismissUpdate, TONES, tone, playTone, setTone, isOwner, can, vis, hasCus, bottom, side, moreList, pageTitle, initial,
       fmtTime, fmtDT, fmtD, mins, stColor, M, LEAVE, ST, CAT, RST, BRANDS, trkSteps, trkNow, PARTS_SUGGEST, catKeys, hasPk,
       go, setMode, doLogin, doSetup, logout, toggleTheme, passkeyLogin, addPasskey, delPasskey, changePw, setIdle, toggleSound, enablePush, beep,
-      open, close, openEmp, togglePerm, saveEmp, toggleActive, resetPw, revoke, saveWorkplace, punch, openLeave, saveLeave, openAdv, saveAdv, decide, openReport, saveReport,
+      open, close, openEmp, togglePerm, saveEmp, toggleActive, purgeEmp, resetPw, revoke, saveWorkplace, punch, openLeave, saveLeave, openAdv, saveAdv, decide, openReport, saveReport,
       openTask, saveTask, doneTask, delTask, openCustody, saveCustody, settleCustody, openAnn, saveAnn, delAnn, openRate, saveRate,
       openCus, saveCus, showCus, delCus, openRepair, lookup, saveRepair, showRepair, setStatus, saveMoney, addPart, delPart, payRepair, trackUrl, devName, waStatus, statusMsg, waCus, cusMsg, wa,
       delPartItem, delRepair, openEditRep, saveEditRep, restoreItem, openPart, savePart, openTxn, saveTxn, delTxn, openClose, saveClose, saveSettings, download, openNotifs, openNotif, printInvoice, printSlip, printPayroll, printAttendance, closePrint, L, load };
   },
-}).mount('#app');
+}).component('pk', window.PK).mount('#app');

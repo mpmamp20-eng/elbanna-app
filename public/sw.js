@@ -1,6 +1,6 @@
-const CACHE = 'elbanna-shell-v13';
-const SHELL = ['/', '/app.css?v=13', '/app.js?v=13', '/icons.js?v=13', '/vendor/vue.global.prod.js?v=13', '/vendor/qrcode.js?v=13',
-  '/vendor/simplewebauthn.js?v=13', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/logo.png?v=13', '/sounds/chime.wav?v=13', '/sounds/bell.wav?v=13', '/sounds/pop.wav?v=13', '/sounds/soft.wav?v=13', '/sounds/alert.wav?v=13'];
+const CACHE = 'elbanna-shell-v14';
+const SHELL = ['/', '/app.css?v=14', '/app.js?v=14', '/icons.js?v=14', '/pickers.js?v=14', '/vendor/vue.global.prod.js?v=14', '/vendor/qrcode.js?v=14',
+  '/vendor/simplewebauthn.js?v=14', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/logo.png?v=14', '/sounds/chime.wav?v=14', '/sounds/bell.wav?v=14', '/sounds/pop.wav?v=14', '/sounds/soft.wav?v=14', '/sounds/alert.wav?v=14'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 // network first with a short timeout, then the saved copy, then the app shell: the app opens with no internet at all

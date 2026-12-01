@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#040a1c">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -10,7 +10,7 @@
 <title>Al-Banna Electronics Company</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Reem+Kufi:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/app.css?v=13">
+<link rel="stylesheet" href="/app.css?v=14">
 <script>if(localStorage.theme==='light')document.documentElement.classList.add('light')</script>
 </head>
 <body>
@@ -75,7 +75,7 @@
             <circle cx="0" cy="15" r="6" fill="#1b4fd8"/><rect x="-2.5" y="17" width="5" height="14" rx="2.5" fill="#1b4fd8"/>
           </g>
         </svg>
-        <img class="brandlogo lg" src="/icons/logo.png?v=13" alt="Al-Banna Electronics Company">
+        <img class="brandlogo lg" src="/icons/logo.png?v=14" alt="Al-Banna Electronics Company">
         <div class="brandname lg">Al-Banna Electronics Company</div>
         <p>{{ view==='setup' ? 'مرحبًا بك. جهّز حسابك للبدء' : 'أهلًا بك من جديد' }}</p>
       </div>
@@ -121,7 +121,7 @@
   <div v-else class="shell">
     <div v-if="menu" class="scrim" @click="menu=false"></div>
     <aside class="side" :class="{open:menu}">
-      <div class="brand"><img class="brandlogo" src="/icons/logo.png?v=13" alt="Al-Banna Electronics Company"><div class="brandname">Al-Banna Electronics Company</div></div>
+      <div class="brand"><img class="brandlogo" src="/icons/logo.png?v=14" alt="Al-Banna Electronics Company"><div class="brandname">Al-Banna Electronics Company</div></div>
       <div v-if="isOwner||hasCus" class="seg side-seg">
         <button :class="{on:mode==='emp'}" @click="setMode('emp')"><svg class="ic" viewBox="0 0 24 24" v-html="I.users"></svg>الموظفين</button>
         <button :class="{on:mode==='cus'}" @click="setMode('cus')"><svg class="ic" viewBox="0 0 24 24" v-html="I.wrench"></svg>العملاء</button>
@@ -137,7 +137,7 @@
     <main class="main">
       <header class="top">
         <button class="icon-btn menu-btn" @click="menu=true" aria-label="القائمة"><svg class="ic" viewBox="0 0 24 24" v-html="I.menu"></svg></button>
-        <img class="toplogo" src="/icons/logo.png?v=13" alt="Al-Banna Electronics Company">
+        <img class="toplogo" src="/icons/logo.png?v=14" alt="Al-Banna Electronics Company">
         <div class="who"><div class="avatar">{{ initial }}</div><div class="nm"><b>{{ me.displayName }}</b><div class="sub2">{{ isOwner?'المالك':(me.jobTitle||'موظف') }}</div></div></div>
         <span style="flex:1"></span>
         <button class="icon-btn" @click="openNotifs" aria-label="الإشعارات"><svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg><span v-if="unread" class="dot">{{ unread>9?'9+':unread }}</span></button>
@@ -158,7 +158,7 @@
       <section v-if="page==='home'">
         <div class="glass welcome"><div><h2>مرحبًا بك<br>{{ me.displayName }}</h2><div class="status"><i></i>قسم الموظفين</div></div>
           <svg class="spark" viewBox="0 0 160 90" aria-hidden="true"><defs><linearGradient id="spl" x1="0" x2="1"><stop offset="0" stop-color="#2b8bff"/><stop offset="1" stop-color="#38e1ff"/></linearGradient></defs><g fill="url(#spl)" opacity=".9"><rect x="8" y="58" width="18" height="26" rx="5"/><rect x="40" y="44" width="18" height="40" rx="5"/><rect x="72" y="50" width="18" height="34" rx="5"/><rect x="104" y="28" width="18" height="56" rx="5"/></g><path d="M6 48 L48 34 L82 40 L132 8" fill="none" stroke="#38e1ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M122 6 L134 7 L131 19" fill="none" stroke="#38e1ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-        <div v-if="!home" class="empty">جاري التحميل…</div>
+        <div v-if="!home"><div class="skel skel-hero"></div><div class="skel-grid"><div class="skel skel-tile"></div><div class="skel skel-tile"></div><div class="skel skel-tile"></div><div class="skel skel-tile"></div></div><div class="skel skel-line"></div><div class="skel skel-line"></div><div class="skel skel-line"></div></div>
         <template v-else-if="home.role==='owner'">
           <div class="kpis">
             <div class="kpi k-purple"><svg class="ic" viewBox="0 0 24 24" v-html="I.users"></svg><div class="n">{{ home.total }}</div><div class="t">إجمالي الموظفين</div></div>
@@ -198,11 +198,11 @@
       <!-- ============ attendance ============ -->
       <section v-else-if="page==='attendance'">
         <template v-if="isOwner">
-          <div class="head"><h2>حضور اليوم</h2><div class="acts"><input type="date" class="inp sm" v-model="Q.day" @change="load('attendance')"><button class="btn sm ghost" @click="printAttendance"><svg class="ic" viewBox="0 0 24 24" v-html="I.print"></svg>طباعة</button><button class="btn sm ghost" @click="download('/export/attendance?month='+(Q.day||'').slice(0,7))"><svg class="ic" viewBox="0 0 24 24" v-html="I.download"></svg>Excel</button></div></div>
+          <div class="head"><h2>حضور اليوم</h2><div class="acts"><pk kind="date" class="pkfield sm" v-model="Q.day" @change="load('attendance')"></pk><button class="btn sm ghost" @click="printAttendance"><svg class="ic" viewBox="0 0 24 24" v-html="I.print"></svg>طباعة</button><button class="btn sm ghost" @click="download('/export/attendance?month='+(Q.day||'').slice(0,7))"><svg class="ic" viewBox="0 0 24 24" v-html="I.download"></svg>Excel</button></div></div>
           <div class="glass card">
             <b>موقع العمل والنطاق المسموح</b>
             <p class="sub2" style="margin:6px 0 10px">{{ D.wp ? 'محفوظ. النطاق ' + D.wp.radius + ' متر' : 'لسه مش محفوظ. افتح الصفحة وانت في المحل واضغط حفظ' }}</p>
-            <div class="row">
+            <div class="row keep">
               <input class="inp sm" type="number" inputmode="numeric" min="30" max="2000" step="10" v-model.number="Q.radius" style="max-width:110px">
               <span class="sub2">متر</span>
               <button class="btn sm" :disabled="busy" @click="saveWorkplace(Q.radius||100)"><svg class="ic" viewBox="0 0 24 24" v-html="I.pin"></svg>احفظ موقعي الحالي بالنطاق ده</button>
@@ -263,7 +263,7 @@
 
       <!-- ============ daily reports ============ -->
       <section v-else-if="page==='reports'">
-        <div class="head"><h2>التقارير اليومية</h2><div class="acts"><input v-if="isOwner" type="date" class="inp sm" v-model="Q.day" @change="load('reports')"><button v-if="!isOwner&&can('reports.daily')" class="btn sm" @click="openReport"><svg class="ic" viewBox="0 0 24 24" v-html="I.plus"></svg>تقرير اليوم</button></div></div>
+        <div class="head"><h2>التقارير اليومية</h2><div class="acts"><pk kind="date" v-if="isOwner" class="pkfield sm" v-model="Q.day" @change="load('reports')"></pk><button v-if="!isOwner&&can('reports.daily')" class="btn sm" @click="openReport"><svg class="ic" viewBox="0 0 24 24" v-html="I.plus"></svg>تقرير اليوم</button></div></div>
         <div v-if="!D.reps.length" class="glass empty">لا توجد تقارير</div>
         <div class="list"><div v-for="r in D.reps" :key="r.id" class="glass card"><div class="row2"><b>{{ r.userName||me.displayName }}</b><span class="sub2">{{ r.day }}</span></div><p class="pre">{{ r.done }}</p><p v-if="r.issues" class="pre warn-t">مشاكل: {{ r.issues }}</p></div></div>
       </section>
@@ -280,7 +280,7 @@
 
       <!-- ============ payroll ============ -->
       <section v-else-if="page==='payroll'">
-        <div class="head"><h2>المرتبات</h2><div class="acts"><input type="month" class="inp sm" v-model="Q.month" @change="load('payroll')"><button class="btn sm ghost" @click="printPayroll"><svg class="ic" viewBox="0 0 24 24" v-html="I.print"></svg>كشف</button><button class="btn sm ghost" @click="download('/export/payroll?month='+Q.month)"><svg class="ic" viewBox="0 0 24 24" v-html="I.download"></svg>Excel</button></div></div>
+        <div class="head"><h2>المرتبات</h2><div class="acts"><pk kind="month" class="pkfield sm" v-model="Q.month" @change="load('payroll')"></pk><button class="btn sm ghost" @click="printPayroll"><svg class="ic" viewBox="0 0 24 24" v-html="I.print"></svg>كشف</button><button class="btn sm ghost" @click="download('/export/payroll?month='+Q.month)"><svg class="ic" viewBox="0 0 24 24" v-html="I.download"></svg>Excel</button></div></div>
         <p class="sub2" style="margin:-6px 0 12px">الراتب بيتحسب من الحضور والتأخير والإضافي والغياب والسلف. حدد الراتب الأساسي والوردية لكل موظف من صفحة الموظفين.</p>
         <div v-if="!D.payroll.length" class="glass empty">لا يوجد موظفون</div>
         <div class="list"><div v-for="p in D.payroll" :key="p.userId" class="glass card">
@@ -312,7 +312,7 @@
       <section v-else-if="page==='cushome'">
         <div class="glass welcome"><div><h2>قسم العملاء<br>والصيانة</h2><div class="status"><i></i>العملاء والفواتير</div></div>
           <svg class="spark" viewBox="0 0 160 90" aria-hidden="true"><g fill="url(#spl)" opacity=".9"><rect x="8" y="58" width="18" height="26" rx="5"/><rect x="40" y="44" width="18" height="40" rx="5"/><rect x="72" y="50" width="18" height="34" rx="5"/><rect x="104" y="28" width="18" height="56" rx="5"/></g><path d="M6 48 L48 34 L82 40 L132 8" fill="none" stroke="#38e1ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-        <div v-if="!D.cov" class="empty">جاري التحميل…</div>
+        <div v-if="!D.cov"><div class="skel skel-line"></div><div class="skel skel-line"></div><div class="skel skel-line"></div></div>
         <template v-else>
           <div class="kpis">
             <div class="kpi k-purple"><svg class="ic" viewBox="0 0 24 24" v-html="I.users"></svg><div class="n">{{ D.cov.customers }}</div><div class="t">إجمالي العملاء</div></div>
@@ -366,7 +366,7 @@
         <div class="head"><h2>الخزينة</h2><div class="acts"><button v-if="can('income.create')" class="btn sm" @click="openTxn('income')"><svg class="ic" viewBox="0 0 24 24" v-html="I.plus"></svg>إيراد</button><button v-if="can('expenses.create')" class="btn sm ghost" @click="openTxn('expense')"><svg class="ic" viewBox="0 0 24 24" v-html="I.plus"></svg>مصروف</button><button v-if="isOwner" class="btn sm ghost" @click="download('/export/txns?month='+Q.cashMonth)"><svg class="ic" viewBox="0 0 24 24" v-html="I.download"></svg>Excel</button></div></div>
         <div v-if="isOwner&&D.dc" class="glass card"><div class="row2"><div><b>يومية اليوم</b><div class="sub2">إيراد {{ M(D.dc.income) }} | مصروف {{ M(D.dc.expense) }} | المتوقع في الدرج {{ M(D.dc.expected) }}</div></div><span v-if="D.dc.closed" class="chip on">مقفولة</span><button v-else class="btn sm" @click="openClose">إقفال اليوم</button></div>
           <p v-if="D.dc.closed" class="sub2">المعدود {{ M(D.dc.closed.counted) }} | الفرق {{ M(D.dc.closed.diff) }}</p></div>
-        <div class="filters"><input type="month" class="inp" v-model="Q.cashMonth" @change="load('cash')"></div>
+        <div class="filters"><pk kind="month"  v-model="Q.cashMonth" @change="load('cash')"></pk></div>
         <div v-if="D.txns" class="mini"><span>إيراد الشهر: <b>{{ M(D.txns.income) }}</b></span><span>مصروف الشهر: <b>{{ M(D.txns.expense) }}</b></span><span>الصافي: <b>{{ M(D.txns.income-D.txns.expense) }}</b></span></div>
         <div v-if="D.txns&&!D.txns.txns.length" class="glass empty">لا توجد عمليات</div>
         <div v-if="D.txns" class="list"><div v-for="t in D.txns.txns" :key="t.id" class="glass card"><div class="row2"><div><b :class="t.type==='income'?'ok-t':'warn-t'">{{ t.type==='income'?'+':'-' }}{{ M(t.amount) }} جنيه</b><div class="sub2">{{ t.category||'' }} {{ t.note||'' }} | {{ t.day }} | {{ t.userName }}</div></div><button v-if="isOwner" class="icon-btn sm" @click="openTxn(null,t)" aria-label="تعديل"><svg class="ic" viewBox="0 0 24 24" v-html="I.edit"></svg></button><button v-if="isOwner||(can('expenses.delete')&&t.userId===me.id)" class="icon-btn sm" @click="delTxn(t)" aria-label="حذف"><svg class="ic" viewBox="0 0 24 24" v-html="I.trash"></svg></button></div></div></div>
@@ -459,7 +459,7 @@
         <label v-if="!S.d.id" class="field plain"><input v-model="S.d.password" type="text" placeholder="كلمة المرور (8 أحرف على الأقل)" dir="ltr" style="text-align:right" autocomplete="off" required></label>
         <label class="field plain"><input v-model.trim="S.d.jobTitle" placeholder="المسمى الوظيفي"></label>
         <label class="field plain"><input v-model.trim="S.d.phone" placeholder="رقم التليفون" inputmode="tel" dir="ltr" style="text-align:right"></label>
-        <div class="two"><label class="lbl">بداية الوردية<input class="inp" type="time" v-model="S.d.shiftStart"></label><label class="lbl">نهاية الوردية<input class="inp" type="time" v-model="S.d.shiftEnd"></label></div>
+        <div class="two"><label class="lbl">بداية الوردية<pk kind="time"  v-model="S.d.shiftStart"></pk></label><label class="lbl">نهاية الوردية<pk kind="time" v-model="S.d.shiftEnd"></pk></label></div>
         <div class="two"><label class="lbl">الراتب الأساسي (شهريًا)<input class="inp" type="number" min="0" v-model="S.d.baseSalary"></label><label class="lbl">رصيد الإجازات (يوم)<input class="inp" type="number" min="0" v-model="S.d.leaveBalance"></label></div>
         <div v-for="g in D.cat" :key="g.key" class="pgroup"><h4>{{ g.ar }}</h4>
           <button type="button" v-for="it in g.items" :key="it[0]" class="perm" @click="togglePerm(it[0])"><span>{{ it[1] }}</span><span class="sw" :class="{on:S.d.perms.includes(it[0])}"></span></button></div>
@@ -470,6 +470,13 @@
           <label v-if="S.d.reset" class="field plain" style="margin-top:12px"><input v-model="S.d.newpw" type="text" placeholder="كلمة المرور الجديدة" dir="ltr" style="text-align:right" autocomplete="off"></label>
           <button v-if="S.d.reset" type="button" class="btn sm block" @click="resetPw">حفظ كلمة المرور الجديدة</button>
           <div class="row"><button type="button" class="btn sm" :class="S.d.isActive?'danger':''" @click="toggleActive">{{ S.d.isActive?'إيقاف الحساب':'تفعيل الحساب' }}</button></div>
+          <div class="row"><button type="button" class="btn sm danger" @click="S.d.delAsk=!S.d.delAsk">حذف نهائي</button></div>
+          <div v-if="S.d.delAsk" class="glass card" style="border-color:var(--bad);margin-top:10px">
+            <b style="color:var(--bad)">تحذير: الحذف النهائي لا يمكن التراجع عنه</b>
+            <p class="sub2" style="margin:6px 0 10px">هيتمسح حساب {{ S.d.displayName }} وكل سجل الحضور والانصراف والإجازات والسلف والمرتبات والتقارير والعُهد والمهام بتاعته. سجل الخزنة بيفضل زي ما هو. لو عايز تحتفظ بالسجلات استخدم "إيقاف الحساب" بدل الحذف.</p>
+            <label class="lbl">اكتب اسم الموظف للتأكيد<input class="inp" v-model="S.d.delName" autocomplete="off" :placeholder="S.d.displayName"></label>
+            <button type="button" class="btn sm danger block" :disabled="busy||(S.d.delName||'').trim()!==(S.d.displayName||'').trim()" @click="purgeEmp">أؤكد الحذف النهائي</button>
+          </div>
         </template>
       </form>
 
@@ -477,7 +484,7 @@
       <form v-else-if="S.name==='leave'" class="glass sheet" @submit.prevent="saveLeave">
         <div class="grab"></div><h2>طلب إجازة</h2>
         <label class="lbl">نوع الإجازة<select class="inp" v-model="S.d.type"><option v-for="(v,k) in LEAVE" :key="k" :value="k">{{ v }}</option></select></label>
-        <div class="two"><label class="lbl">من تاريخ<input class="inp" type="date" v-model="S.d.fromDay" required></label><label class="lbl">عدد الأيام<input class="inp" type="number" min="1" max="60" v-model="S.d.days" required></label></div>
+        <div class="two"><label class="lbl">من تاريخ<pk kind="date"  v-model="S.d.fromDay" required></pk></label><label class="lbl">عدد الأيام<input class="inp" type="number" min="1" max="60" v-model="S.d.days" required></label></div>
         <label class="lbl">{{ S.d.type==='sick'?'السبب (مطلوب)':'السبب' }}<textarea class="inp" rows="3" v-model="S.d.reason" :required="S.d.type==='sick'"></textarea></label>
         <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">إرسال للمالك</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
       </form>
@@ -501,7 +508,7 @@
         <label class="lbl">الموظف<select class="inp" v-model="S.d.assignedTo" required><option v-for="e in D.emps" :key="e.id" :value="e.id">{{ e.displayName }}</option></select></label>
         <label class="lbl">المهمة<input class="inp" v-model="S.d.title" required></label>
         <label class="lbl">تفاصيل<textarea class="inp" rows="3" v-model="S.d.details"></textarea></label>
-        <label class="lbl">موعد التسليم<input class="inp" type="date" v-model="S.d.dueDay"></label>
+        <label class="lbl">موعد التسليم<pk kind="date"  v-model="S.d.dueDay"></pk></label>
         <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">{{ S.d.id?'حفظ':'إسناد' }}</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
       </form>
       <!-- custody -->
@@ -693,10 +700,11 @@
     <div v-if="toast" class="toast">{{ toast }}</div>
   </div>
 </div>
-<script src="/vendor/vue.global.prod.js?v=13"></script>
-<script src="/vendor/qrcode.js?v=13"></script>
-<script src="/vendor/simplewebauthn.js?v=13"></script>
-<script src="/icons.js?v=13"></script>
-<script src="/app.js?v=13"></script>
+<script src="/vendor/vue.global.prod.js?v=14"></script>
+<script src="/vendor/qrcode.js?v=14"></script>
+<script src="/vendor/simplewebauthn.js?v=14"></script>
+<script src="/icons.js?v=14"></script>
+<script src="/pickers.js?v=14"></script>
+<script src="/app.js?v=14"></script>
 </body>
 </html>

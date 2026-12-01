@@ -26,6 +26,8 @@ app.use('/api', require('./routes/trash').router);
 app.use('/api', require('./routes/admin'));
 app.use('/api/me', sec.router);
 app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));
+// Digital Asset Links: lets the Android app (signed with the El-Banna keystore) open the site full-screen as a Trusted Web Activity.
+app.get('/.well-known/assetlinks.json', (req, res) => res.json([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'com.elbanna.app', sha256_cert_fingerprints: ['40:26:95:CF:6B:52:4D:C9:0A:10:0A:51:02:15:10:9F:57:D7:CC:78:62:B9:B3:70:D6:3C:C3:03:41:D5:00:1D'] } }]));
 app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h', etag: true, setHeaders: (res, p) => { if (p.endsWith('.html') || p.endsWith('sw.js') || p.endsWith('.webmanifest')) res.setHeader('Cache-Control', 'no-cache'); } }));
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'server_error' }); });

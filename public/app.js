@@ -32,7 +32,8 @@ const LEAVE = { annual: 'سنوية', sick: 'مرضية', unpaid: 'بدون مر
 const ST = { pending: 'قيد المراجعة', approved: 'تمت الموافقة', rejected: 'مرفوض' };
 const CAT = { vip: 'VIP', retail: 'قطاعي', wholesale: 'جملة', semi: 'نص جملة' };
 const RST = { received: 'تم الاستلام', inspected: 'تم الفحص', repaired: 'تم الإصلاح', delivered: 'تم التسليم', rejected: 'ملغي / مرفوض' };
-const BRANDS = ['Samsung', 'Apple iPhone', 'Xiaomi', 'Oppo', 'Realme', 'Vivo', 'Huawei', 'Honor', 'Infinix', 'Tecno', 'Itel', 'Nokia', 'Lenovo', 'Motorola', 'OnePlus', 'Google Pixel', 'LG', 'Sony', 'Tablet', 'Laptop', 'Smart TV', 'أخرى'];
+const BRANDS = ['شاشة LED','شاشة LCD','شاشة OLED / QLED','تلفزيون سمارت','شاشة كمبيوتر (مونيتور)','شاشة عرض / ديجيتال ساينج','بروجيكتور','ريسيفر / ديكودر','أخرى'];
+const PARTS_SUGGEST = ['بانيل (Panel) شاشة','T-con (بوردة التحكم)','بوردة باور (Power Board)','بوردة مين (Main Board)','شرائط إضاءة خلفية (Backlight LED)','سوبلاي / ترانس','بوردة Inverter','كابلات LVDS / FFC','ريموت كنترول','سماعات / سبيكر','مفاتيح وأزرار','ستاند / قاعدة'];
 const wa = (phone, text) => { let p = String(phone || '').replace(/[^0-9]/g, ''); if (p.startsWith('00')) p = p.slice(2); else if (p.startsWith('0')) p = '20' + p.slice(1); return 'https://wa.me/' + p + '?text=' + encodeURIComponent(text); };
 const M = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('ar-EG');
 const qrSvg = (text) => { try { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ scalable: true, margin: 0 }); } catch (e) { return ''; } };
@@ -224,7 +225,7 @@ createApp({
     const showCus = async (c) => { try { const r = await api('/customers/' + c.id); open('cusview', { c: r.customer, repairs: r.repairs }); } catch (e) { guard(e); } };
     const delCus = () => run(async () => { await api('/customers/' + S.d.c.id, { method: 'DELETE' }); close(); await load('customers'); }, 'تم حذف العميل');
     // repairs
-    const openRepair = (c) => open('newrep', { customerId: c ? c.id : '', customerName: c ? c.name : '', customerPhone: c ? c.phone : '', customerCategory: c ? c.category : 'retail', found: c ? c.name : '', brand: 'Samsung', brandOther: '', model: '', imei: '', issue: '', accessories: '', password: '', estimate: '', warrantyDays: 0 });
+    const openRepair = (c) => open('newrep', { customerId: c ? c.id : '', customerName: c ? c.name : '', customerPhone: c ? c.phone : '', customerCategory: c ? c.category : 'retail', found: c ? c.name : '', brand: 'شاشة LED', brandOther: '', model: '', imei: '', issue: '', accessories: '', password: '', estimate: '', warrantyDays: 0 });
     const lookup = async () => { const p = (S.d.customerPhone || '').trim(); if (p.length < 7 || !can('customers.view')) return; try { const r = (await api('/customers?q=' + encodeURIComponent(p))).customers.find((x) => x.phone === p); if (r) { S.d.customerId = r.id; S.d.customerName = r.name; S.d.customerCategory = r.category; S.d.found = r.name; } else { S.d.customerId = ''; S.d.found = ''; } } catch (e) { /* */ } };
     const saveRepair = () => run(async () => { const d = S.d; const r = await api('/repairs', { method: 'POST', body: { customerId: d.customerId || undefined, customerName: d.customerName, customerPhone: d.customerPhone, customerCategory: d.customerCategory, brand: d.brand, brandOther: d.brandOther, model: d.model, imei: d.imei, issue: d.issue, accessories: d.accessories, password: d.password, estimate: d.estimate, warrantyDays: +d.warrantyDays || 0 } }); close(); await load('repairs'); showRepair(r.repair); }, 'تم استلام الجهاز');
     const showRepair = async (r) => { try { const x = await api('/repairs/' + r.id); open('repair', { r: x.repair, events: x.events, shop: x.shop, partId: '', partName: '', partQty: 1, partPrice: '', partCost: '', pay: '', note: '', labor: x.repair.laborPrice, disc: x.repair.discount, warranty: x.repair.warrantyDays }); if (!D.parts.length && can('parts.view')) L.parts(); } catch (e) { guard(e); } };
@@ -264,7 +265,7 @@ createApp({
     onMounted(() => { boot(); if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); });
     const doPrint = () => window.print();
     return { I, doPrint, view, page, mode, menu, busy, err, show, toast, light, me, home, unread, notice, f, pw, D, Q, S, notifs, printDoc, soundOn, pushState, isOwner, can, vis, hasCus, bottom, side, moreList, pageTitle, initial,
-      fmtTime, fmtDT, fmtD, mins, stColor, M, LEAVE, ST, CAT, RST, BRANDS, catKeys, hasPk,
+      fmtTime, fmtDT, fmtD, mins, stColor, M, LEAVE, ST, CAT, RST, BRANDS, PARTS_SUGGEST, catKeys, hasPk,
       go, setMode, doLogin, doSetup, logout, toggleTheme, passkeyLogin, addPasskey, delPasskey, changePw, setIdle, toggleSound, enablePush, beep,
       open, close, openEmp, togglePerm, saveEmp, toggleActive, resetPw, revoke, saveWorkplace, punch, openLeave, saveLeave, openAdv, saveAdv, decide, openReport, saveReport,
       openTask, saveTask, doneTask, delTask, openCustody, saveCustody, settleCustody, openAnn, saveAnn, delAnn, openRate, saveRate,

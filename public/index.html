@@ -10,7 +10,7 @@
 <title>البنا</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Reem+Kufi:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/app.css?v=5">
+<link rel="stylesheet" href="/app.css?v=6">
 <script>if(localStorage.theme==='light')document.documentElement.classList.add('light')</script>
 </head>
 <body>
@@ -507,11 +507,11 @@
         <h4 class="sub-h">الجهاز</h4>
         <label class="lbl">نوع الجهاز<select class="inp" v-model="S.d.brand"><option v-for="b in BRANDS" :key="b" :value="b">{{ b }}</option></select></label>
         <label v-if="S.d.brand==='أخرى'" class="field plain"><input v-model.trim="S.d.brandOther" placeholder="اكتب نوع الجهاز" required></label>
-        <label class="field plain"><input v-model.trim="S.d.model" placeholder="الموديل (اختياري)"></label>
-        <label class="field plain"><input v-model.trim="S.d.imei" placeholder="IMEI / السيريال (اختياري)" dir="ltr" style="text-align:right"></label>
-        <label class="lbl">العطل<textarea class="inp" rows="3" v-model="S.d.issue" required></textarea></label>
-        <label class="field plain"><input v-model.trim="S.d.accessories" placeholder="الملحقات المستلمة (شريحة، كفر...)"></label>
-        <label class="field plain"><input v-model.trim="S.d.password" placeholder="باسورد / نمط القفل (اختياري)"></label>
+        <label class="field plain"><input v-model.trim="S.d.model" placeholder="الماركة والموديل والمقاس"></label>
+        <label class="field plain"><input v-model.trim="S.d.imei" placeholder="السيريال / رقم الموديل الخلفي (اختياري)" dir="ltr" style="text-align:right"></label>
+        <label class="lbl">العطل<textarea class="inp" rows="3" v-model="S.d.issue" placeholder="مثال: الشاشة بتفتح وتطفي، خطوط عرضية، صورة بدون صوت، الإضاءة الخلفية ضعيفة، لمبة الباور بتومض" required></textarea></label>
+        <label class="field plain"><input v-model.trim="S.d.accessories" placeholder="الملحقات المستلمة (ريموت، كابل باور، ستاند...)"></label>
+        <label class="field plain"><input v-model.trim="S.d.password" placeholder="حالة الجهاز عند الاستلام (خدوش، كسر في الإطار...) (اختياري)"></label>
         <div class="two"><label class="lbl">التكلفة المتوقعة<input class="inp" type="number" min="0" v-model="S.d.estimate"></label><label class="lbl">الضمان (يوم)<input class="inp" type="number" min="0" v-model="S.d.warrantyDays"></label></div>
         <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">استلام الجهاز</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
       </form>
@@ -522,7 +522,7 @@
         <div class="row2"><div><div class="sub2">أمر صيانة رقم</div><div class="big-no">{{ S.d.r.no }}</div></div><span class="chip big" :class="stColor(S.d.r.status)">{{ RST[S.d.r.status] }}</span></div>
         <p style="margin:6px 0"><b>{{ S.d.r.customer.name }}</b> <span class="sub2">عميل رقم {{ S.d.r.customer.no }} | {{ CAT[S.d.r.customer.category] }}</span></p>
         <div class="row"><a class="btn sm" :href="'tel:'+S.d.r.customer.phone"><svg class="ic" viewBox="0 0 24 24" v-html="I.phone"></svg>اتصال</a><a class="btn sm wa" :href="waStatus(S.d.r,S.d.shop)" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 24 24" v-html="I.chat"></svg>رسالة واتساب بالحالة</a></div>
-        <div class="kv"><span>الجهاز</span><b>{{ devName(S.d.r) }}</b><span>العطل</span><b>{{ S.d.r.issue }}</b><span v-if="S.d.r.imei">IMEI</span><b v-if="S.d.r.imei" dir="ltr">{{ S.d.r.imei }}</b><span v-if="S.d.r.accessories">الملحقات</span><b v-if="S.d.r.accessories">{{ S.d.r.accessories }}</b><span>التاريخ</span><b>{{ fmtDT(S.d.r.createdAt) }}</b><span>استلمه</span><b>{{ S.d.r.receivedBy }}</b></div>
+        <div class="kv"><span>الجهاز</span><b>{{ devName(S.d.r) }}</b><span>العطل</span><b>{{ S.d.r.issue }}</b><span v-if="S.d.r.imei">السيريال</span><b v-if="S.d.r.imei" dir="ltr">{{ S.d.r.imei }}</b><span v-if="S.d.r.accessories">الملحقات</span><b v-if="S.d.r.accessories">{{ S.d.r.accessories }}</b><span>التاريخ</span><b>{{ fmtDT(S.d.r.createdAt) }}</b><span>استلمه</span><b>{{ S.d.r.receivedBy }}</b></div>
         <template v-if="can('repairs.status')">
           <h4 class="sub-h">تحديث الحالة</h4>
           <div class="chips"><button v-for="(v,k) in RST" :key="k" :class="{on:S.d.r.status===k}" @click="setStatus(k)" :disabled="busy">{{ v }}</button></div>
@@ -533,7 +533,7 @@
         <div v-if="!S.d.r.parts.length" class="sub2">لا توجد قطع</div>
         <div v-if="can('repairs.status')" class="addpart">
           <select v-if="can('parts.view')" class="inp" v-model="S.d.partId"><option value="">قطعة من المخزن...</option><option v-for="p in D.parts" :key="p.id" :value="p.id">{{ p.name }} ({{ p.qty }})</option></select>
-          <input v-if="!S.d.partId" class="inp" v-model="S.d.partName" placeholder="أو اسم قطعة يدوي">
+          <input v-if="!S.d.partId" class="inp" v-model="S.d.partName" placeholder="أو اسم قطعة يدوي (مثال: T-con)" list="partnames">
           <div class="two"><input class="inp" type="number" min="1" v-model="S.d.partQty" placeholder="الكمية"><input class="inp" type="number" min="0" v-model="S.d.partPrice" placeholder="سعر البيع"></div>
           <input v-if="!S.d.partId&&isOwner" class="inp" type="number" min="0" v-model="S.d.partCost" placeholder="التكلفة (للمالك)">
           <button class="btn sm" :disabled="busy||(!S.d.partId&&!S.d.partName)" @click="addPart">إضافة قطعة</button></div>
@@ -552,8 +552,8 @@
       <!-- part -->
       <form v-else-if="S.name==='part'" class="glass sheet" @submit.prevent="savePart">
         <div class="grab"></div><h2>{{ S.d.id?'تعديل قطعة':'قطعة جديدة' }}</h2>
-        <label class="lbl">الاسم<input class="inp" v-model="S.d.name" required></label>
-        <label class="lbl">الكود (اختياري)<input class="inp" v-model="S.d.sku" dir="ltr"></label>
+        <label class="lbl">الاسم<input class="inp" v-model="S.d.name" list="partnames" placeholder="مثال: بوردة باور 55 بوصة" required></label><datalist id="partnames"><option v-for="n in PARTS_SUGGEST" :key="n" :value="n"></option></datalist>
+        <label class="lbl">الكود / رقم القطعة (اختياري)<input class="inp" v-model="S.d.sku" dir="ltr" placeholder="مثال: BN44-00932A"></label>
         <div class="two"><label class="lbl">الكمية<input class="inp" type="number" v-model="S.d.qty"></label><label class="lbl">حد التنبيه<input class="inp" type="number" v-model="S.d.minQty"></label></div>
         <div class="two"><label class="lbl">التكلفة<input class="inp" type="number" min="0" v-model="S.d.cost"></label><label class="lbl">سعر البيع<input class="inp" type="number" min="0" v-model="S.d.price"></label></div>
         <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">حفظ</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
@@ -592,7 +592,7 @@
             <div class="inv-no"><small>رقم الأمر</small><b>{{ printDoc.r.no }}</b></div></div>
           <h1 class="inv-title">{{ printDoc.type==='invoice'?'فاتورة صيانة':'إيصال استلام جهاز' }}</h1>
           <div class="inv-grid"><div><small>العميل</small><b>{{ printDoc.r.customer.name }}</b></div><div><small>رقم العميل</small><b>{{ printDoc.r.customer.no }}</b></div><div><small>الهاتف</small><b dir="ltr">{{ printDoc.r.customer.phone }}</b></div><div><small>تاريخ الاستلام</small><b>{{ fmtD(printDoc.r.createdAt) }}</b></div>
-            <div><small>الجهاز</small><b>{{ devName(printDoc.r) }}</b></div><div v-if="printDoc.r.imei"><small>IMEI</small><b dir="ltr">{{ printDoc.r.imei }}</b></div><div><small>الحالة</small><b>{{ RST[printDoc.r.status] }}</b></div><div v-if="printDoc.r.accessories"><small>الملحقات</small><b>{{ printDoc.r.accessories }}</b></div></div>
+            <div><small>الجهاز</small><b>{{ devName(printDoc.r) }}</b></div><div v-if="printDoc.r.imei"><small>السيريال</small><b dir="ltr">{{ printDoc.r.imei }}</b></div><div><small>الحالة</small><b>{{ RST[printDoc.r.status] }}</b></div><div v-if="printDoc.r.accessories"><small>الملحقات</small><b>{{ printDoc.r.accessories }}</b></div></div>
           <div class="inv-issue"><small>العطل المبلغ عنه</small><div>{{ printDoc.r.issue }}</div></div>
           <table v-if="printDoc.type==='invoice'" class="inv-table"><thead><tr><th>البيان</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>
             <tr><td>أجرة الصيانة</td><td>1</td><td>{{ M(printDoc.r.laborPrice) }}</td><td>{{ M(printDoc.r.laborPrice) }}</td></tr>
@@ -629,7 +629,7 @@
 <script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://unpkg.com/@simplewebauthn/browser@10.0.0/dist/bundle/index.umd.min.js"></script>
-<script src="/icons.js?v=5"></script>
-<script src="/app.js?v=5"></script>
+<script src="/icons.js?v=6"></script>
+<script src="/app.js?v=6"></script>
 </body>
 </html>

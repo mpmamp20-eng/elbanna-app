@@ -9,7 +9,7 @@ const { requirePerm, ownerOnly, can } = require('../lib/auth');
 const router = express.Router();
 
 const CATS = { vip: 'VIP', retail: 'قطاعي', wholesale: 'جملة', semi: 'نص جملة' };
-const BRANDS = ['Samsung', 'Apple iPhone', 'Xiaomi', 'Oppo', 'Realme', 'Vivo', 'Huawei', 'Honor', 'Infinix', 'Tecno', 'Itel', 'Nokia', 'Lenovo', 'Motorola', 'OnePlus', 'Google Pixel', 'LG', 'Sony', 'Tablet', 'Laptop', 'Smart TV', 'أخرى'];
+const BRANDS = ['شاشة LED','شاشة LCD','شاشة OLED / QLED','تلفزيون سمارت','شاشة كمبيوتر (مونيتور)','شاشة عرض / ديجيتال ساينج','بروجيكتور','ريسيفر / ديكودر','أخرى'];
 const STATUS = { received: 'تم الاستلام', inspected: 'تم الفحص', repaired: 'تم الإصلاح', delivered: 'تم التسليم', rejected: 'ملغي / مرفوض' };
 const FLOW = ['received', 'inspected', 'repaired', 'delivered', 'rejected'];
 const str = (x, n = 200) => (x === undefined || x === null || x === '' ? null : String(x).trim().slice(0, n));

@@ -7,6 +7,7 @@ const settings = require('../lib/settings');
 const T = require('../lib/time');
 const { requirePerm, ownerOnly, can } = require('../lib/auth');
 const router = express.Router();
+const { softDelete } = require('./trash');
 
 const CATS = { vip: 'VIP', retail: 'قطاعي', wholesale: 'جملة', semi: 'نص جملة' };
 const BRANDS = ['شاشة LED','شاشة LCD','شاشة OLED / QLED','تلفزيون سمارت','شاشة كمبيوتر (مونيتور)','شاشة عرض / ديجيتال ساينج','بروجيكتور','ريسيفر / ديكودر','أخرى'];
@@ -50,13 +51,9 @@ router.patch('/customers/:id', requirePerm('customers.edit'), async (req, res) =
   await audit(req, { action: 'customer_updated', entity: 'customer', entityId: c.id });
   res.json({ customer: c });
 });
-// delete-lock: customers with any repair history can never be deleted
-router.delete('/customers/:id', ownerOnly, async (req, res) => {
-  if (await prisma.repair.count({ where: { customerId: req.params.id } })) return res.status(400).json({ error: 'has_history' });
-  await prisma.customer.delete({ where: { id: req.params.id } });
-  await audit(req, { action: 'customer_deleted', entity: 'customer', entityId: req.params.id });
-  res.json({ ok: true });
-});
+router.delete('/customers/:id', requirePerm('customers.delete'), (req, res) => softDelete(req, res, 'customer', req.params.id));
+router.delete('/repairs/:id', requirePerm('repairs.delete'), (req, res) => softDelete(req, res, 'repair', req.params.id));
+router.delete('/parts/:id', requirePerm('parts.delete'), (req, res) => softDelete(req, res, 'part', req.params.id));
 
 // ---------------- parts / inventory ----------------
 router.get('/parts', requirePerm('parts.view'), async (req, res) => {
@@ -84,7 +81,7 @@ router.patch('/parts/:id', requirePerm('parts.manage'), async (req, res) => {
 
 // ---------------- repairs ----------------
 async function repView(r) {
-  const [parts, customer] = await Promise.all([prisma.repairPart.findMany({ where: { repairId: r.id } }), prisma.customer.findUnique({ where: { id: r.customerId } })]);
+  const [parts, customer] = await Promise.all([prisma.repairPart.findMany({ where: { repairId: r.id } }), prisma.customer.findUnique({ where: { id: r.customerId, deletedAt: undefined } })]);
   const partsPrice = parts.reduce((s, p) => s + p.price * p.qty, 0), partsCost = parts.reduce((s, p) => s + p.cost * p.qty, 0);
   const total = Math.max(0, r.laborPrice + partsPrice - r.discount);
   const warrantyEnds = r.deliveredAt && r.warrantyDays ? new Date(r.deliveredAt.getTime() + r.warrantyDays * 86400000) : null;
@@ -128,6 +125,7 @@ router.post('/repairs', requirePerm('repairs.create'), async (req, res) => {
 router.patch('/repairs/:id', requirePerm('repairs.status'), async (req, res) => {
   const b = req.body || {}; const d = {};
   for (const k of ['model', 'imei', 'issue', 'accessories']) if (b[k] !== undefined) d[k] = str(b[k], 600);
+  if (req.user.role === 'owner' && b.brand !== undefined && BRANDS.includes(b.brand)) { d.brand = b.brand; d.brandOther = b.brand === 'أخرى' ? str(b.brandOther, 60) : null; }
   if (b.estimate !== undefined) d.estimate = money(b.estimate);
   if (b.laborPrice !== undefined) d.laborPrice = money(b.laborPrice);
   if (b.discount !== undefined) d.discount = money(b.discount);

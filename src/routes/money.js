@@ -4,6 +4,7 @@ const audit = require('../lib/audit');
 const { notify } = require('../lib/notify');
 const settings = require('../lib/settings');
 const T = require('../lib/time');
+const { softDelete } = require('./trash');
 const { requirePerm, ownerOnly, can } = require('../lib/auth');
 const router = express.Router();
 const money = (x) => Math.max(0, Math.round((parseFloat(x) || 0) * 100) / 100);
@@ -12,7 +13,7 @@ const sum = (rows, t) => rows.filter((r) => r.type === t).reduce((s, r) => s + r
 // ---- income / expenses ----
 router.get('/txns', requirePerm('expenses.view'), async (req, res) => {
   const day = req.query.day ? String(req.query.day) : null; const month = String(req.query.month || '');
-  const where = { ...(day ? { day } : month ? { day: { startsWith: month } } : { day: { startsWith: T.month() } }), ...(can(req, '*') ? {} : { userId: req.user.id }) };
+  const where = { ...(day ? { day } : month ? { day: { startsWith: month } } : { day: { startsWith: T.month() } }) };
   const rows = await prisma.txn.findMany({ where, orderBy: { createdAt: 'desc' }, take: 300 });
   res.json({ txns: rows, income: sum(rows, 'income'), expense: sum(rows, 'expense') });
 });
@@ -26,11 +27,19 @@ router.post('/txns', async (req, res) => {
   res.json({ txn: t });
 });
 // closed days cannot be edited; deleting a txn is owner only and logged
-router.delete('/txns/:id', ownerOnly, async (req, res) => {
+router.delete('/txns/:id', requirePerm('expenses.delete'), (req, res) => softDelete(req, res, 'txn', req.params.id, async (t) => {
+  if (req.user.role !== 'owner' && t.userId !== req.user.id) return 'forbidden';
+  if (await prisma.dayClose.findUnique({ where: { day: t.day } })) return 'day_closed';
+}));
+router.patch('/txns/:id', ownerOnly, async (req, res) => {
   const t = await prisma.txn.findUnique({ where: { id: req.params.id } }); if (!t) return res.status(404).json({ error: 'not_found' });
   if (await prisma.dayClose.findUnique({ where: { day: t.day } })) return res.status(400).json({ error: 'day_closed' });
-  await prisma.txn.delete({ where: { id: t.id } }); await audit(req, { action: 'txn_deleted', entity: 'txn', entityId: t.id, meta: { amount: t.amount, type: t.type } });
-  res.json({ ok: true });
+  const b = req.body || {}; const d = {};
+  if (b.amount !== undefined) { const a = money(b.amount); if (!a || a > 10000000) return res.status(400).json({ error: 'bad_amount' }); d.amount = a; }
+  if (b.category !== undefined) d.category = b.category ? String(b.category).slice(0, 40) : null;
+  if (b.note !== undefined) d.note = b.note ? String(b.note).slice(0, 300) : null;
+  const u = await prisma.txn.update({ where: { id: t.id }, data: d }); await audit(req, { action: 'txn_updated', entity: 'txn', entityId: t.id, meta: d });
+  res.json({ txn: u });
 });
 // ---- day close (owner) ----
 router.get('/dayclose', ownerOnly, async (req, res) => {

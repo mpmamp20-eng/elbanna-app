@@ -45,7 +45,7 @@ createApp({
     const me = ref({}), home = ref(null), unread = ref(0), notice = ref('');
     const f = reactive({ username: '', password: '', password2: '', displayName: '' });
     const pw = reactive({ cur: '', n1: '', msg: '', ok: false });
-    const D = reactive({ emps: [], cat: [], att: null, today: null, wp: null, leaves: [], advs: [], balance: 0, reps: [], tasks: [], payroll: [], custody: [], ann: [], ratings: [], cov: null, customers: [], repairs: [], parts: [], txns: null, dc: null, meta: null, audit: [], settings: null, passkeys: [], track: null });
+    const D = reactive({ emps: [], cat: [], att: null, today: null, wp: null, leaves: [], advs: [], balance: 0, reps: [], tasks: [], payroll: [], custody: [], ann: [], ratings: [], cov: null, customers: [], repairs: [], parts: [], trash: [], txns: null, dc: null, meta: null, audit: [], settings: null, passkeys: [], track: null });
     const Q = reactive({ cus: '', cat: '', rep: '', repSt: '', month: new Date().toISOString().slice(0, 7), day: '', cashMonth: new Date().toISOString().slice(0, 7) });
     const S = reactive({ name: null, d: {}, err: '' });   // generic bottom sheet
     const notifs = reactive({ show: false, list: [] });
@@ -61,9 +61,9 @@ createApp({
     const hasCus = computed(() => ['cushome', 'customers', 'repairs', 'parts', 'cash'].some(vis));
     const modePages = computed(() => Object.keys(PAGES).filter((k) => PAGES[k].m === mode.value && vis(k)));
     const bottom = computed(() => BOTTOM[mode.value].filter(vis).map((k) => ({ k, t: PAGES[k].t, i: PAGES[k].i })).concat([{ k: 'more', t: 'المزيد', i: 'more' }]));
-    const side = computed(() => modePages.value.map((k) => ({ k, t: PAGES[k].t, i: PAGES[k].i })).concat([{ k: 'settings', t: 'الإعدادات', i: 'sliders' }]));
-    const moreList = computed(() => modePages.value.filter((k) => !BOTTOM[mode.value].includes(k)).map((k) => ({ k, t: PAGES[k].t, i: PAGES[k].i })).concat([{ k: 'settings', t: 'الإعدادات', i: 'sliders' }]));
-    const pageTitle = computed(() => (PAGES[page.value] ? PAGES[page.value].t : page.value === 'settings' ? 'الإعدادات' : 'المزيد'));
+    const side = computed(() => modePages.value.map((k) => ({ k, t: PAGES[k].t, i: PAGES[k].i })).concat(isOwner.value ? [{ k: 'trash', t: 'المحذوفات', i: 'trash' }] : []).concat([{ k: 'settings', t: 'الإعدادات', i: 'sliders' }]));
+    const moreList = computed(() => modePages.value.filter((k) => !BOTTOM[mode.value].includes(k)).map((k) => ({ k, t: PAGES[k].t, i: PAGES[k].i })).concat(isOwner.value ? [{ k: 'trash', t: 'المحذوفات', i: 'trash' }] : []).concat([{ k: 'settings', t: 'الإعدادات', i: 'sliders' }]));
+    const pageTitle = computed(() => (PAGES[page.value] ? PAGES[page.value].t : page.value === 'trash' ? 'المحذوفات' : page.value === 'settings' ? 'الإعدادات' : 'المزيد'));
     const initial = computed(() => (me.value.displayName || '؟').charAt(0));
     const say = (t) => { toast.value = t; setTimeout(() => { toast.value = ''; }, 2600); };
     const tz = 'Africa/Cairo';
@@ -113,6 +113,7 @@ createApp({
       repairs: async () => { D.repairs = (await api('/repairs?q=' + encodeURIComponent(Q.rep) + (Q.repSt ? '&status=' + Q.repSt : ''))).repairs; },
       parts: async () => { D.parts = (await api('/parts')).parts; },
       cash: async () => { D.txns = await api('/txns?month=' + Q.cashMonth); if (isOwner.value) D.dc = await api('/dayclose'); },
+      trash: async () => { D.trash = (await api('/trash')).items; },
       settings: async () => { D.passkeys = (await api('/me/passkeys')).passkeys; if (isOwner.value) D.settings = (await api('/settings')).settings; },
     };
     const load = async (k) => { try { if (L[k]) await L[k](); } catch (e) { guard(e); } };
@@ -203,18 +204,18 @@ createApp({
     const openReport = () => open('report', { done: '', issues: '' });
     const saveReport = () => run(async () => { await api('/reports', { method: 'POST', body: S.d }); close(); if (page.value === 'attendance') await load('attendance'); else if (page.value === 'reports') await load('reports'); }, 'تم إرسال التقرير');
     // tasks
-    const openTask = () => open('task', { title: '', details: '', assignedTo: (D.emps[0] || {}).id || '', dueDay: '' });
-    const saveTask = () => run(async () => { await api('/tasks', { method: 'POST', body: S.d }); close(); await load('tasks'); }, 'تم إسناد المهمة');
+    const openTask = (t) => open('task', t && t.id ? { id: t.id, title: t.title, details: t.details || '', assignedTo: t.assignedTo, dueDay: t.dueDay || '' } : { title: '', details: '', assignedTo: (D.emps[0] || {}).id || '', dueDay: '' });
+    const saveTask = () => run(async () => { await api(S.d.id ? '/tasks/' + S.d.id : '/tasks', { method: S.d.id ? 'PATCH' : 'POST', body: S.d }); close(); await load('tasks'); }, 'تم إسناد المهمة');
     const doneTask = async (t) => { try { await api('/tasks/' + t.id + '/done', { method: 'POST' }); await load('tasks'); } catch (e) { guard(e); } };
-    const delTask = async (t) => { try { await api('/tasks/' + t.id, { method: 'DELETE' }); await load('tasks'); } catch (e) { guard(e); } };
+    const delTask = async (t) => { if (!confirm('حذف المهمة؟ هتروح لسلة المحذوفات وتقدر تسترجعها.')) return; try { await api('/tasks/' + t.id, { method: 'DELETE' }); await load('tasks'); } catch (e) { guard(e); } };
     // custody
     const openCustody = () => open('custody', { userId: (D.emps[0] || {}).id || '', amount: '', note: '' });
     const saveCustody = () => run(async () => { await api('/custody', { method: 'POST', body: { ...S.d, amount: +S.d.amount } }); close(); await load('custody'); }, 'تم تسجيل العهدة');
     const settleCustody = async (c) => { try { await api('/custody/' + c.id + '/settle', { method: 'POST' }); await load('custody'); } catch (e) { guard(e); } };
     // announcements / ratings
-    const openAnn = () => open('ann', { title: '', body: '' });
-    const saveAnn = () => run(async () => { await api('/announcements', { method: 'POST', body: S.d }); close(); await load('announce'); }, 'تم نشر الإعلان');
-    const delAnn = async (a) => { try { await api('/announcements/' + a.id, { method: 'DELETE' }); await load('announce'); } catch (e) { guard(e); } };
+    const openAnn = (a) => open('ann', a && a.id ? { id: a.id, title: a.title, body: a.body || '' } : { title: '', body: '' });
+    const saveAnn = () => run(async () => { await api(S.d.id ? '/announcements/' + S.d.id : '/announcements', { method: S.d.id ? 'PATCH' : 'POST', body: S.d }); close(); await load('announce'); }, 'تم نشر الإعلان');
+    const delAnn = async (a) => { if (!confirm('حذف الإعلان؟ هيروح لسلة المحذوفات.')) return; try { await api('/announcements/' + a.id, { method: 'DELETE' }); await load('announce'); } catch (e) { guard(e); } };
     const openRate = () => open('rate', { userId: (D.emps[0] || {}).id || '', score: 5, note: '' });
     const saveRate = () => run(async () => { await api('/ratings', { method: 'POST', body: { ...S.d, score: +S.d.score } }); close(); await load('announce'); }, 'تم حفظ التقييم');
 
@@ -223,7 +224,7 @@ createApp({
     const openCus = (c) => open('cus', c ? { ...c, edit: true } : { name: '', phone: '', category: 'retail', address: '', notes: '' });
     const saveCus = () => run(async () => { const b = { name: S.d.name, phone: S.d.phone, category: S.d.category, address: S.d.address, notes: S.d.notes }; if (S.d.id) await api('/customers/' + S.d.id, { method: 'PATCH', body: b }); else await api('/customers', { method: 'POST', body: b }); close(); await load('customers'); }, 'تم الحفظ');
     const showCus = async (c) => { try { const r = await api('/customers/' + c.id); open('cusview', { c: r.customer, repairs: r.repairs }); } catch (e) { guard(e); } };
-    const delCus = () => run(async () => { await api('/customers/' + S.d.c.id, { method: 'DELETE' }); close(); await load('customers'); }, 'تم حذف العميل');
+    const delCus = () => confirm('حذف العميل؟' + (isOwner.value ? ' هيروح لسلة المحذوفات.' : ' المالك هيتبلغ.')) && run(async () => { await api('/customers/' + S.d.c.id, { method: 'DELETE' }); close(); await load('customers'); }, 'تم حذف العميل');
     // repairs
     const openRepair = (c) => open('newrep', { customerId: c ? c.id : '', customerName: c ? c.name : '', customerPhone: c ? c.phone : '', customerCategory: c ? c.category : 'retail', found: c ? c.name : '', brand: 'شاشة LED', brandOther: '', model: '', imei: '', issue: '', accessories: '', password: '', estimate: '', warrantyDays: 0 });
     const lookup = async () => { const p = (S.d.customerPhone || '').trim(); if (p.length < 7 || !can('customers.view')) return; try { const r = (await api('/customers?q=' + encodeURIComponent(p))).customers.find((x) => x.phone === p); if (r) { S.d.customerId = r.id; S.d.customerName = r.name; S.d.customerCategory = r.category; S.d.found = r.name; } else { S.d.customerId = ''; S.d.found = ''; } } catch (e) { /* */ } };
@@ -242,9 +243,14 @@ createApp({
     const openPart = (p) => open('part', p ? { ...p } : { name: '', sku: '', qty: 0, minQty: 2, cost: '', price: '' });
     const savePart = () => run(async () => { const b = { name: S.d.name, sku: S.d.sku, qty: S.d.qty, minQty: S.d.minQty, cost: S.d.cost, price: S.d.price }; if (S.d.id) await api('/parts/' + S.d.id, { method: 'PATCH', body: b }); else await api('/parts', { method: 'POST', body: b }); close(); await load('parts'); }, 'تم الحفظ');
     // cash
-    const openTxn = (type) => open('txn', { type, amount: '', category: '', note: '' });
-    const saveTxn = () => run(async () => { await api('/txns', { method: 'POST', body: { ...S.d, amount: +S.d.amount } }); close(); await load('cash'); }, 'تم التسجيل');
-    const delTxn = async (t) => { if (!confirm('حذف هذه العملية؟')) return; try { await api('/txns/' + t.id, { method: 'DELETE' }); await load('cash'); } catch (e) { guard(e); } };
+    const openTxn = (type, t) => open('txn', t ? { id: t.id, type: t.type, amount: t.amount, category: t.category || '', note: t.note || '' } : { type, amount: '', category: '', note: '' });
+    const saveTxn = () => run(async () => { await api(S.d.id ? '/txns/' + S.d.id : '/txns', { method: S.d.id ? 'PATCH' : 'POST', body: { ...S.d, amount: +S.d.amount } }); close(); await load('cash'); }, 'تم التسجيل');
+    const delPartItem = () => confirm('حذف القطعة؟' + (isOwner.value ? ' هتروح لسلة المحذوفات.' : ' المالك هيتبلغ.')) && run(async () => { await api('/parts/' + S.d.id, { method: 'DELETE' }); close(); await load('parts'); }, 'تم حذف القطعة');
+    const delRepair = () => confirm('حذف أمر الصيانة؟' + (isOwner.value ? ' هيروح لسلة المحذوفات.' : ' المالك هيتبلغ.')) && run(async () => { await api('/repairs/' + S.d.r.id, { method: 'DELETE' }); close(); await load('repairs'); }, 'تم حذف الأمر');
+    const openEditRep = () => { const r = S.d.r; open('editrep', { id: r.id, no: r.no, brand: r.brand, brandOther: r.brandOther || '', model: r.model || '', imei: r.imei || '', issue: r.issue || '', accessories: r.accessories || '', estimate: r.estimate || 0, warrantyDays: r.warrantyDays || 0 }); };
+    const saveEditRep = () => run(async () => { const d = S.d; await api('/repairs/' + d.id, { method: 'PATCH', body: { brand: d.brand, brandOther: d.brandOther, model: d.model, imei: d.imei, issue: d.issue, accessories: d.accessories, estimate: d.estimate, warrantyDays: d.warrantyDays } }); close(); await load('repairs'); }, 'تم حفظ التعديل');
+    const restoreItem = (t) => run(async () => { await api('/trash/' + t.kind + '/' + t.id + '/restore', { method: 'POST' }); await load('trash'); }, 'تم الاسترجاع');
+    const delTxn = async (t) => { if (!confirm(isOwner.value ? 'حذف هذه العملية؟ هتروح لسلة المحذوفات.' : 'حذف هذه العملية؟ المالك هيتبلغ.')) return; try { await api('/txns/' + t.id, { method: 'DELETE' }); await load('cash'); } catch (e) { guard(e); } };
     const openClose = () => open('close', { counted: D.dc ? D.dc.expected : '', note: '' });
     const saveClose = () => run(async () => { await api('/dayclose', { method: 'POST', body: { counted: +S.d.counted, note: S.d.note } }); close(); await load('cash'); }, 'تم إقفال اليوم');
     // settings
@@ -252,7 +258,7 @@ createApp({
     const download = (path) => { window.location.href = '/api' + path; };
     // notifications
     const openNotifs = async () => { notifs.show = true; menu.value = false; try { notifs.list = (await api('/notifications')).notifications; await api('/notifications/read-all', { method: 'POST' }); unread.value = 0; lastUnread = 0; if (home.value) home.value.unread = 0; } catch (e) { guard(e); } };
-    const openNotif = (n) => { notifs.show = false; const k = { attendance: 'attendance', leave: 'requests', advance: 'requests', report: 'reports', task: 'tasks', repair: 'repairs', stock: 'parts', money: 'cash', custody: 'custody', announce: 'announce' }[n.link || n.kind]; if (k && vis(k)) { mode.value = PAGES[k].m; go(k); } };
+    const openNotif = (n) => { notifs.show = false; if (n.link === 'trash') { if (isOwner.value) go('trash'); return; } const k = { attendance: 'attendance', leave: 'requests', advance: 'requests', report: 'reports', task: 'tasks', repair: 'repairs', stock: 'parts', money: 'cash', custody: 'custody', announce: 'announce' }[n.link || n.kind]; if (k && vis(k)) { mode.value = PAGES[k].m; go(k); } };
     // printing
     const printNow = (doc) => { printDoc.value = doc;  };
     const printInvoice = (kind) => { const d = S.d; printNow({ type: kind, r: d.r, shop: d.shop, qr: qrSvg(trackUrl(d.r)), now: new Date() }); };
@@ -270,6 +276,6 @@ createApp({
       open, close, openEmp, togglePerm, saveEmp, toggleActive, resetPw, revoke, saveWorkplace, punch, openLeave, saveLeave, openAdv, saveAdv, decide, openReport, saveReport,
       openTask, saveTask, doneTask, delTask, openCustody, saveCustody, settleCustody, openAnn, saveAnn, delAnn, openRate, saveRate,
       openCus, saveCus, showCus, delCus, openRepair, lookup, saveRepair, showRepair, setStatus, saveMoney, addPart, delPart, payRepair, trackUrl, devName, waStatus, wa,
-      openPart, savePart, openTxn, saveTxn, delTxn, openClose, saveClose, saveSettings, download, openNotifs, openNotif, printInvoice, printSlip, printPayroll, printAttendance, closePrint, L, load };
+      delPartItem, delRepair, openEditRep, saveEditRep, restoreItem, openPart, savePart, openTxn, saveTxn, delTxn, openClose, saveClose, saveSettings, download, openNotifs, openNotif, printInvoice, printSlip, printPayroll, printAttendance, closePrint, L, load };
   },
 }).mount('#app');

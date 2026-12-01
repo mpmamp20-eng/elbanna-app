@@ -22,6 +22,7 @@ app.use('/api', require('./routes/requests'));
 app.use('/api', shop.router);
 app.use('/api', require('./routes/money'));
 app.use('/api', require('./routes/work'));
+app.use('/api', require('./routes/trash').router);
 app.use('/api', require('./routes/admin'));
 app.use('/api/me', sec.router);
 app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));

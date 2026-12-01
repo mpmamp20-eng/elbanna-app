@@ -10,7 +10,7 @@
 <title>البنا</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Reem+Kufi:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/app.css?v=6">
+<link rel="stylesheet" href="/app.css?v=7">
 <script>if(localStorage.theme==='light')document.documentElement.classList.add('light')</script>
 </head>
 <body>
@@ -238,7 +238,7 @@
         <div class="list"><div v-for="t in D.tasks" :key="t.id" class="glass card" :class="{faded:t.status==='done'}">
           <div class="row2"><div><b>{{ t.title }}</b><div class="sub2"><span v-if="isOwner">{{ t.userName }} | </span>{{ t.dueDay?'التسليم '+t.dueDay:'بدون موعد' }}</div></div><span class="chip" :class="t.status==='done'?'on':'warn'">{{ t.status==='done'?'تمت':'مفتوحة' }}</span></div>
           <p v-if="t.details" class="pre sub2">{{ t.details }}</p>
-          <div class="row"><button class="btn sm" @click="doneTask(t)">{{ t.status==='done'?'إعادة فتح':'تم الإنجاز' }}</button><button v-if="isOwner" class="btn sm ghost" @click="delTask(t)">حذف</button></div></div></div>
+          <div class="row"><button class="btn sm" @click="doneTask(t)">{{ t.status==='done'?'إعادة فتح':'تم الإنجاز' }}</button><button v-if="isOwner" class="btn sm ghost" @click="openTask(t)">تعديل</button><button v-if="isOwner" class="btn sm ghost" @click="delTask(t)">حذف</button></div></div></div>
       </section>
 
       <!-- ============ payroll ============ -->
@@ -265,7 +265,7 @@
         <div class="head"><h2>الإعلانات والتقييم</h2><div class="acts"><button v-if="isOwner" class="btn sm" @click="openAnn"><svg class="ic" viewBox="0 0 24 24" v-html="I.plus"></svg>إعلان</button><button v-if="isOwner" class="btn sm ghost" @click="openRate"><svg class="ic" viewBox="0 0 24 24" v-html="I.star"></svg>تقييم</button></div></div>
         <h3 class="sec">الإعلانات</h3>
         <div v-if="!D.ann.length" class="glass empty">لا توجد إعلانات</div>
-        <div class="list"><div v-for="a in D.ann" :key="a.id" class="glass card"><div class="row2"><b>{{ a.title }}</b><span class="sub2">{{ fmtD(a.createdAt) }}</span></div><p v-if="a.body" class="pre">{{ a.body }}</p><div v-if="isOwner" class="row"><button class="btn sm ghost" @click="delAnn(a)">حذف</button></div></div></div>
+        <div class="list"><div v-for="a in D.ann" :key="a.id" class="glass card"><div class="row2"><b>{{ a.title }}</b><span class="sub2">{{ fmtD(a.createdAt) }}</span></div><p v-if="a.body" class="pre">{{ a.body }}</p><div v-if="isOwner" class="row"><button class="btn sm ghost" @click="openAnn(a)">تعديل</button><button class="btn sm ghost" @click="delAnn(a)">حذف</button></div></div></div>
         <h3 class="sec">التقييمات الشهرية</h3>
         <div v-if="!D.ratings.length" class="glass empty">لا توجد تقييمات</div>
         <div class="list"><div v-for="r in D.ratings" :key="r.id" class="glass card"><div class="row2"><b>{{ (D.emps.find(e=>e.id===r.userId)||{displayName:me.displayName}).displayName }}</b><span class="chip on">{{ r.score }}/5 | {{ r.month }}</span></div><p v-if="r.note" class="sub2">{{ r.note }}</p></div></div>
@@ -332,7 +332,7 @@
         <div class="filters"><input type="month" class="inp" v-model="Q.cashMonth" @change="load('cash')"></div>
         <div v-if="D.txns" class="mini"><span>إيراد الشهر: <b>{{ M(D.txns.income) }}</b></span><span>مصروف الشهر: <b>{{ M(D.txns.expense) }}</b></span><span>الصافي: <b>{{ M(D.txns.income-D.txns.expense) }}</b></span></div>
         <div v-if="D.txns&&!D.txns.txns.length" class="glass empty">لا توجد عمليات</div>
-        <div v-if="D.txns" class="list"><div v-for="t in D.txns.txns" :key="t.id" class="glass card"><div class="row2"><div><b :class="t.type==='income'?'ok-t':'warn-t'">{{ t.type==='income'?'+':'-' }}{{ M(t.amount) }} جنيه</b><div class="sub2">{{ t.category||'' }} {{ t.note||'' }} | {{ t.day }} | {{ t.userName }}</div></div><button v-if="isOwner" class="icon-btn sm" @click="delTxn(t)" aria-label="حذف"><svg class="ic" viewBox="0 0 24 24" v-html="I.trash"></svg></button></div></div></div>
+        <div v-if="D.txns" class="list"><div v-for="t in D.txns.txns" :key="t.id" class="glass card"><div class="row2"><div><b :class="t.type==='income'?'ok-t':'warn-t'">{{ t.type==='income'?'+':'-' }}{{ M(t.amount) }} جنيه</b><div class="sub2">{{ t.category||'' }} {{ t.note||'' }} | {{ t.day }} | {{ t.userName }}</div></div><button v-if="isOwner" class="icon-btn sm" @click="openTxn(null,t)" aria-label="تعديل"><svg class="ic" viewBox="0 0 24 24" v-html="I.edit"></svg></button><button v-if="isOwner||(can('expenses.delete')&&t.userId===me.id)" class="icon-btn sm" @click="delTxn(t)" aria-label="حذف"><svg class="ic" viewBox="0 0 24 24" v-html="I.trash"></svg></button></div></div></div>
       </section>
 
       <!-- more -->
@@ -343,6 +343,12 @@
       </section>
 
       <!-- settings -->
+      <section v-else-if="page==='trash'">
+        <div class="head"><h2>المحذوفات</h2></div>
+        <p class="hint">أي حاجة بتتحذف (منك أو من موظف) بتفضل هنا ويمكن استرجاعها. الموظف مش بيشوفها.</p>
+        <div v-if="!D.trash.length" class="glass empty">لا توجد محذوفات</div>
+        <div class="list"><div v-for="t in D.trash" :key="t.kind+t.id" class="glass card"><div class="row2"><div><b>{{ t.label }}</b><div class="sub2">{{ t.kindAr }} | حذفه {{ t.deletedBy }} | {{ fmtDT(t.deletedAt) }}</div></div></div><div class="row"><button class="btn sm" :disabled="busy" @click="restoreItem(t)">استرجاع</button></div></div></div>
+      </section>
       <section v-else-if="page==='settings'">
         <h2 class="h2">الإعدادات</h2>
         <div class="glass card">
@@ -442,12 +448,12 @@
       </form>
       <!-- task -->
       <form v-else-if="S.name==='task'" class="glass sheet" @submit.prevent="saveTask">
-        <div class="grab"></div><h2>مهمة جديدة</h2>
+        <div class="grab"></div><h2>{{ S.d.id?'تعديل مهمة':'مهمة جديدة' }}</h2>
         <label class="lbl">الموظف<select class="inp" v-model="S.d.assignedTo" required><option v-for="e in D.emps" :key="e.id" :value="e.id">{{ e.displayName }}</option></select></label>
         <label class="lbl">المهمة<input class="inp" v-model="S.d.title" required></label>
         <label class="lbl">تفاصيل<textarea class="inp" rows="3" v-model="S.d.details"></textarea></label>
         <label class="lbl">موعد التسليم<input class="inp" type="date" v-model="S.d.dueDay"></label>
-        <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">إسناد</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
+        <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">{{ S.d.id?'حفظ':'إسناد' }}</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
       </form>
       <!-- custody -->
       <form v-else-if="S.name==='custody'" class="glass sheet" @submit.prevent="saveCustody">
@@ -459,10 +465,10 @@
       </form>
       <!-- announcement -->
       <form v-else-if="S.name==='ann'" class="glass sheet" @submit.prevent="saveAnn">
-        <div class="grab"></div><h2>إعلان للفريق</h2>
+        <div class="grab"></div><h2>{{ S.d.id?'تعديل إعلان':'إعلان للفريق' }}</h2>
         <label class="lbl">العنوان<input class="inp" v-model="S.d.title" required></label>
         <label class="lbl">النص<textarea class="inp" rows="4" v-model="S.d.body"></textarea></label>
-        <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">نشر</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
+        <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">{{ S.d.id?'حفظ':'نشر' }}</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
       </form>
       <!-- rating -->
       <form v-else-if="S.name==='rate'" class="glass sheet" @submit.prevent="saveRate">
@@ -493,7 +499,7 @@
         <h3 class="sec">سجل الصيانة والفواتير ({{ S.d.repairs.length }})</h3>
         <div v-if="!S.d.repairs.length" class="empty">لا يوجد سجل</div>
         <div class="list"><div v-for="r in S.d.repairs" :key="r.id" class="glass card clk" @click="showRepair(r)"><div class="row2"><div><b>أمر #{{ r.no }} | {{ devName(r) }}</b><div class="sub2">{{ fmtD(r.createdAt) }} | الإجمالي {{ M(r.total) }}</div></div><span class="chip" :class="stColor(r.status)">{{ RST[r.status] }}</span></div></div></div>
-        <div class="row"><button v-if="isOwner" class="btn sm danger" @click="delCus">حذف العميل</button><button class="btn sm ghost" @click="close">إغلاق</button></div><p class="err">{{ S.err }}</p>
+        <div class="row"><button v-if="can('customers.delete')" class="btn sm danger" @click="delCus">حذف العميل</button><button class="btn sm ghost" @click="close">إغلاق</button></div><p class="err">{{ S.err }}</p>
       </div>
 
       <!-- new repair -->
@@ -546,6 +552,7 @@
         <h4 class="sub-h">سجل الحالات</h4>
         <div v-for="e in S.d.events" :key="e.id" class="tl"><i></i><div><b>{{ RST[e.status] }}</b><small>{{ fmtDT(e.createdAt) }} | {{ e.userName }}{{ e.note?' | '+e.note:'' }}</small></div></div>
         <p class="err">{{ S.err }}</p>
+        <div class="row"><button v-if="can('repairs.status')" class="btn sm ghost" @click="openEditRep"><svg class="ic" viewBox="0 0 24 24" v-html="I.edit"></svg>تعديل البيانات</button><button v-if="can('repairs.delete')" class="btn sm danger" @click="delRepair"><svg class="ic" viewBox="0 0 24 24" v-html="I.trash"></svg>حذف الأمر</button></div>
         <div class="row"><button v-if="can('repairs.invoice')" class="btn" @click="printInvoice('invoice')"><svg class="ic" viewBox="0 0 24 24" v-html="I.print"></svg>طباعة الفاتورة</button><button v-if="can('repairs.invoice')" class="btn ghost" @click="printInvoice('receipt')">إيصال استلام</button><button class="btn ghost" @click="close">إغلاق</button></div>
       </div>
 
@@ -556,11 +563,22 @@
         <label class="lbl">الكود / رقم القطعة (اختياري)<input class="inp" v-model="S.d.sku" dir="ltr" placeholder="مثال: BN44-00932A"></label>
         <div class="two"><label class="lbl">الكمية<input class="inp" type="number" v-model="S.d.qty"></label><label class="lbl">حد التنبيه<input class="inp" type="number" v-model="S.d.minQty"></label></div>
         <div class="two"><label class="lbl">التكلفة<input class="inp" type="number" min="0" v-model="S.d.cost"></label><label class="lbl">سعر البيع<input class="inp" type="number" min="0" v-model="S.d.price"></label></div>
+        <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">حفظ</button><button v-if="S.d.id&&can('parts.delete')" type="button" class="btn danger" @click="delPartItem">حذف</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
+      </form>
+      <form v-else-if="S.name==='editrep'" class="glass sheet" @submit.prevent="saveEditRep">
+        <div class="grab"></div><h2>تعديل أمر #{{ S.d.no }}</h2>
+        <label v-if="isOwner" class="lbl">نوع الجهاز<select class="inp" v-model="S.d.brand"><option v-for="b in BRANDS" :key="b" :value="b">{{ b }}</option></select></label>
+        <label v-if="isOwner&&S.d.brand==='أخرى'" class="field plain"><input v-model.trim="S.d.brandOther" placeholder="اكتب نوع الجهاز"></label>
+        <label class="lbl">الماركة والموديل والمقاس<input class="inp" v-model="S.d.model"></label>
+        <label class="lbl">السيريال<input class="inp" v-model="S.d.imei" dir="ltr"></label>
+        <label class="lbl">العطل<textarea class="inp" rows="3" v-model="S.d.issue"></textarea></label>
+        <label class="lbl">الملحقات<input class="inp" v-model="S.d.accessories"></label>
+        <div class="two"><label class="lbl">التكلفة المتوقعة<input class="inp" type="number" min="0" v-model="S.d.estimate"></label><label class="lbl">الضمان (يوم)<input class="inp" type="number" min="0" v-model="S.d.warrantyDays"></label></div>
         <p class="err">{{ S.err }}</p><div class="row"><button class="btn" :disabled="busy">حفظ</button><button type="button" class="btn ghost" @click="close">إلغاء</button></div>
       </form>
       <!-- txn -->
       <form v-else-if="S.name==='txn'" class="glass sheet" @submit.prevent="saveTxn">
-        <div class="grab"></div><h2>{{ S.d.type==='income'?'إيراد جديد':'مصروف جديد' }}</h2>
+        <div class="grab"></div><h2>{{ S.d.id?'تعديل العملية':(S.d.type==='income'?'إيراد جديد':'مصروف جديد') }}</h2>
         <label class="lbl">المبلغ (جنيه)<input class="inp" type="number" min="1" step="0.5" v-model="S.d.amount" required></label>
         <label class="lbl">التصنيف<input class="inp" v-model="S.d.category" placeholder="مثال: إيجار، كهرباء، مبيعات"></label>
         <label class="lbl">البيان<input class="inp" v-model="S.d.note"></label>
@@ -629,7 +647,7 @@
 <script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://unpkg.com/@simplewebauthn/browser@10.0.0/dist/bundle/index.umd.min.js"></script>
-<script src="/icons.js?v=6"></script>
-<script src="/app.js?v=6"></script>
+<script src="/icons.js?v=7"></script>
+<script src="/app.js?v=7"></script>
 </body>
 </html>

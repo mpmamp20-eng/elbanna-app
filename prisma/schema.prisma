@@ -146,6 +146,9 @@ model DailyReport {
   @@unique([userId, day])
 }
 model Customer {
+  deletedAt   DateTime?
+  deletedById String?
+  deletedBy   String?
   id        String   @id @default(cuid())
   no        Int      @unique @default(autoincrement())
   name      String
@@ -157,6 +160,9 @@ model Customer {
   @@index([phone])
 }
 model Part {
+  deletedAt   DateTime?
+  deletedById String?
+  deletedBy   String?
   id        String   @id @default(cuid())
   name      String
   sku       String?
@@ -167,6 +173,9 @@ model Part {
   createdAt DateTime @default(now())
 }
 model Repair {
+  deletedAt   DateTime?
+  deletedById String?
+  deletedBy   String?
   id          String   @id @default(cuid())
   no          Int      @unique @default(autoincrement())
   customerId  String
@@ -212,6 +221,9 @@ model RepairPart {
   @@index([repairId])
 }
 model Txn {
+  deletedAt   DateTime?
+  deletedById String?
+  deletedBy   String?
   id        String   @id @default(cuid())
   type      String   // income | expense
   amount    Float
@@ -243,6 +255,9 @@ model Custody {
   @@index([userId])
 }
 model Task {
+  deletedAt   DateTime?
+  deletedById String?
+  deletedBy   String?
   id        String   @id @default(cuid())
   title     String
   details   String?
@@ -254,6 +269,9 @@ model Task {
   @@index([assignedTo])
 }
 model Announcement {
+  deletedAt   DateTime?
+  deletedById String?
+  deletedBy   String?
   id        String   @id @default(cuid())
   title     String
   body      String?

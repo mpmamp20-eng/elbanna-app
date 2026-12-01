@@ -6,6 +6,7 @@ const settings = require('../lib/settings');
 const T = require('../lib/time');
 const { requirePerm, ownerOnly } = require('../lib/auth');
 const router = express.Router();
+const { softDelete } = require('./trash');
 const uname = async (ids) => { const u = await prisma.user.findMany({ where: { id: { in: [...new Set(ids)] } } }); return Object.fromEntries(u.map((x) => [x.id, x.displayName])); };
 
 // ---- tasks ----
@@ -27,7 +28,15 @@ router.post('/tasks/:id/done', async (req, res) => {
   if (u.status === 'done') await notify({ title: `${req.user.displayName} أنهى مهمة`, body: t.title, kind: 'task', link: 'tasks' });
   res.json({ task: u });
 });
-router.delete('/tasks/:id', ownerOnly, async (req, res) => { await prisma.task.delete({ where: { id: req.params.id } }).catch(() => {}); res.json({ ok: true }); });
+router.delete('/tasks/:id', ownerOnly, (req, res) => softDelete(req, res, 'task', req.params.id));
+router.patch('/tasks/:id', ownerOnly, async (req, res) => {
+  const b = req.body || {}; const d = {};
+  if (b.title !== undefined && String(b.title).trim()) d.title = String(b.title).trim().slice(0, 120);
+  if (b.details !== undefined) d.details = b.details ? String(b.details).slice(0, 600) : null;
+  if (b.assignedTo) d.assignedTo = b.assignedTo;
+  if (b.dueDay !== undefined) d.dueDay = /^\d{4}-\d{2}-\d{2}$/.test(b.dueDay || '') ? b.dueDay : null;
+  res.json({ task: await prisma.task.update({ where: { id: req.params.id }, data: d }) });
+});
 
 // ---- announcements ----
 router.get('/announcements', async (req, res) => res.json({ announcements: await prisma.announcement.findMany({ orderBy: { createdAt: 'desc' }, take: 20 }) }));
@@ -38,7 +47,13 @@ router.post('/announcements', ownerOnly, async (req, res) => {
   await Promise.all(emps.map((e) => notify({ toUserId: e.id, title: 'إعلان: ' + a.title, body: a.body, kind: 'announce' })));
   res.json({ announcement: a });
 });
-router.delete('/announcements/:id', ownerOnly, async (req, res) => { await prisma.announcement.delete({ where: { id: req.params.id } }).catch(() => {}); res.json({ ok: true }); });
+router.delete('/announcements/:id', ownerOnly, (req, res) => softDelete(req, res, 'announcement', req.params.id));
+router.patch('/announcements/:id', ownerOnly, async (req, res) => {
+  const b = req.body || {}; const d = {};
+  if (b.title !== undefined && String(b.title).trim()) d.title = String(b.title).trim().slice(0, 120);
+  if (b.body !== undefined) d.body = b.body ? String(b.body).slice(0, 800) : null;
+  res.json({ announcement: await prisma.announcement.update({ where: { id: req.params.id }, data: d }) });
+});
 
 // ---- ratings ----
 router.get('/ratings', async (req, res) => {

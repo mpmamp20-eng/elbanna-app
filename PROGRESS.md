@@ -11,3 +11,9 @@
 - Test/demo screenshots recipe: export DATABASE_URL from .env.test, node ~/demo.js (owner boss/BossPass#1 + demo data), PORT=3100 node src/server.js, node ~/shots.js (puppeteer-core at /tmp/pp). Note: workspace /tmp does NOT persist between bash calls; keep scripts in ~.
 - 19:38 v1.1 SHIPPED: commit 0969f4f pushed, prod db pushed (additive), Render manual deploy done via cloud browser config-h (dashboard session saved there). Live /api/health = v:12, push:true (VAPID vars were already on Render). assetlinks has get_login_creds. Live offline test passed (network blocked -> branded login + offline notice). APK v1.1 (versionCode 2, same cert) on GitHub Release tag v1.1. Render dashboard login lives in the config-h saving browser.
 - 19:53 v1.2 SHIPPED (commit 0bb962b, deployed via config-h browser): in-app update prompt (APK passes ?apk= via MainActivity.getLaunchingUrl override; v1.1 TWAs detected via android-app referrer heuristic), notification tone picker (5 wav tones in /sounds, preview, per-device localStorage.notifTone, beep plays selected tone), back-button nav (history stack: pages/sheets/drawer/notifs/print unwind, exit only at home), biometric error surfacing + Chrome-fallback hint. Live health v:13 push:true. APK v1.2 (versionCode 3, same cert) on GitHub Release v1.2, download verified. NOTE: test-DB emp1 perms fixed for leave.request/reports.daily (demo.js doesn't update existing users).
+
+## v1.3 (APK 1.3, versionCode 4)
+- Button rows wrap-safe (2x2 grid, 44px min), bottom-nav labels fit at 360px, clipped shift field fixed.
+- Custom Arabic in-theme pickers (time 12h ص/م with تأكيد/إلغاء/مسح, date, month, list sheet for all selects).
+- Skeleton loaders, page transitions, no text selection/tap highlight/overscroll/zoom, safe-area insets.
+- Owner-only permanent employee delete (POST /api/employees/:id/purge, name confirmation).

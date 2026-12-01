@@ -28,6 +28,7 @@ router.post('/', async (req, res) => {
   const u = await prisma.user.create({ data: {
     username, displayName: String(b.displayName).trim(), role: 'employee', phone: b.phone ? String(b.phone).trim() : null,
     jobTitle: b.jobTitle ? String(b.jobTitle).trim() : null, permissions: b.permissions ? cleanPerms(b.permissions) : DEFAULTS,
+    shiftStart: /^\d{2}:\d{2}$/.test(b.shiftStart || '') ? b.shiftStart : '09:00', shiftEnd: /^\d{2}:\d{2}$/.test(b.shiftEnd || '') ? b.shiftEnd : '17:00', baseSalary: Math.max(0, parseFloat(b.baseSalary) || 0), leaveBalance: b.leaveBalance !== undefined ? Math.max(0, parseInt(b.leaveBalance, 10) || 0) : 21,
     passwordHash: await bcrypt.hash(String(b.password), 10) } });
   await audit(req, { action: 'employee_created', entity: 'user', entityId: u.id, meta: { username } });
   res.json({ employee: view(u) });
@@ -42,6 +43,10 @@ router.patch('/:id', async (req, res) => {
   if (b.jobTitle !== undefined) data.jobTitle = b.jobTitle ? String(b.jobTitle).trim() : null;
   if (b.permissions !== undefined) data.permissions = cleanPerms(b.permissions);
   if (b.isActive !== undefined) data.isActive = !!b.isActive;
+  if (b.shiftStart !== undefined && /^\d{2}:\d{2}$/.test(b.shiftStart)) data.shiftStart = b.shiftStart;
+  if (b.shiftEnd !== undefined && /^\d{2}:\d{2}$/.test(b.shiftEnd)) data.shiftEnd = b.shiftEnd;
+  if (b.baseSalary !== undefined) data.baseSalary = Math.max(0, parseFloat(b.baseSalary) || 0);
+  if (b.leaveBalance !== undefined) data.leaveBalance = Math.max(0, parseInt(b.leaveBalance, 10) || 0);
   const upd = await prisma.user.update({ where: { id: u.id }, data });
   if (data.isActive === false) await prisma.session.deleteMany({ where: { userId: u.id } });
   await audit(req, { action: 'employee_updated', entity: 'user', entityId: u.id, meta: { fields: Object.keys(data) } });

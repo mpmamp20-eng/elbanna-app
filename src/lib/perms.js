@@ -5,7 +5,7 @@ const GROUPS = [
   { key: 'customers', ar: 'العملاء', items: [
     ['customers.view', 'عرض العملاء'], ['customers.create', 'إضافة عميل'], ['customers.edit', 'تعديل عميل']] },
   { key: 'repairs', ar: 'الصيانة', items: [
-    ['repairs.view', 'عرض أجهزة الصيانة'], ['repairs.create', 'استقبال جهاز'], ['repairs.status', 'تغيير حالة الجهاز'], ['repairs.invoice', 'طباعة الفاتورة']] },
+    ['repairs.view', 'عرض أجهزة الصيانة'], ['repairs.create', 'استقبال جهاز'], ['repairs.status', 'تغيير حالة الجهاز'], ['repairs.invoice', 'طباعة الفاتورة'], ['parts.view', 'عرض قطع الغيار'], ['parts.manage', 'إدارة المخزن']] },
   { key: 'money', ar: 'المصروفات والإيرادات', items: [
     ['expenses.view', 'عرض المصروفات'], ['expenses.create', 'إضافة مصروف'], ['income.create', 'إضافة إيراد']] },
   { key: 'work', ar: 'العمل اليومي', items: [

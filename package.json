@@ -4,9 +4,21 @@
   "private": true,
   "description": "El-Banna company app - staff, customers, maintenance",
   "main": "src/server.js",
-  "scripts": { "start": "node src/server.js", "postinstall": "prisma generate", "seed": "node src/seed.js" },
+  "scripts": {
+    "start": "node src/server.js",
+    "postinstall": "prisma generate",
+    "seed": "node src/seed.js"
+  },
   "dependencies": {
-    "@prisma/client": "^5.22.0", "bcryptjs": "^2.4.3", "cookie-parser": "^1.4.6",
-    "dotenv": "^16.4.5", "express": "^4.21.0", "jsonwebtoken": "^9.0.2", "prisma": "^5.22.0"
+    "@prisma/client": "^5.22.0",
+    "@simplewebauthn/server": "^10.0.1",
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.6",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "express-async-errors": "^3.1.1",
+    "jsonwebtoken": "^9.0.2",
+    "prisma": "^5.22.0",
+    "web-push": "^4.0.0"
   }
 }

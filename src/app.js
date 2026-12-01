@@ -13,7 +13,7 @@ app.use('/api', authRequired);
 app.use('/api/employees', require('./routes/employees'));
 app.use('/api', require('./routes/home'));
 app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));
-app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h', etag: true }));
+app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h', etag: true, setHeaders: (res, p) => { if (p.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache'); } }));
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'server_error' }); });
 module.exports = app;

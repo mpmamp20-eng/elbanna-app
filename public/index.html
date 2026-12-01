@@ -10,12 +10,18 @@
 <title>Al-Banna Electronics Company</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Reem+Kufi:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/app.css?v=12">
+<link rel="stylesheet" href="/app.css?v=13">
 <script>if(localStorage.theme==='light')document.documentElement.classList.add('light')</script>
 </head>
 <body>
 <div class="backdrop"><div class="orb a"></div><div class="orb b"></div></div>
 <div id="app" v-cloak>
+  <div v-if="upd" class="updbar">
+    <svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg>
+    <span>في تحديث جديد للتطبيق (نسخة {{ upd.apk }}). حدّث عشان تاخد آخر المزايا والإصلاحات.</span>
+    <button class="btn sm" @click="doUpdate()">حدّث الآن</button>
+    <button class="btn sm ghost" @click="dismissUpdate()">لاحقًا</button>
+  </div>
   <div v-if="view==='loading'" class="loading"><div class="spin"></div></div>
 
   <!-- ===== first run: owner creates his own account ===== -->
@@ -69,7 +75,7 @@
             <circle cx="0" cy="15" r="6" fill="#1b4fd8"/><rect x="-2.5" y="17" width="5" height="14" rx="2.5" fill="#1b4fd8"/>
           </g>
         </svg>
-        <img class="brandlogo lg" src="/icons/logo.png?v=12" alt="Al-Banna Electronics Company">
+        <img class="brandlogo lg" src="/icons/logo.png?v=13" alt="Al-Banna Electronics Company">
         <div class="brandname lg">Al-Banna Electronics Company</div>
         <p>{{ view==='setup' ? 'مرحبًا بك. جهّز حسابك للبدء' : 'أهلًا بك من جديد' }}</p>
       </div>
@@ -115,7 +121,7 @@
   <div v-else class="shell">
     <div v-if="menu" class="scrim" @click="menu=false"></div>
     <aside class="side" :class="{open:menu}">
-      <div class="brand"><img class="brandlogo" src="/icons/logo.png?v=12" alt="Al-Banna Electronics Company"><div class="brandname">Al-Banna Electronics Company</div></div>
+      <div class="brand"><img class="brandlogo" src="/icons/logo.png?v=13" alt="Al-Banna Electronics Company"><div class="brandname">Al-Banna Electronics Company</div></div>
       <div v-if="isOwner||hasCus" class="seg side-seg">
         <button :class="{on:mode==='emp'}" @click="setMode('emp')"><svg class="ic" viewBox="0 0 24 24" v-html="I.users"></svg>الموظفين</button>
         <button :class="{on:mode==='cus'}" @click="setMode('cus')"><svg class="ic" viewBox="0 0 24 24" v-html="I.wrench"></svg>العملاء</button>
@@ -131,7 +137,7 @@
     <main class="main">
       <header class="top">
         <button class="icon-btn menu-btn" @click="menu=true" aria-label="القائمة"><svg class="ic" viewBox="0 0 24 24" v-html="I.menu"></svg></button>
-        <img class="toplogo" src="/icons/logo.png?v=12" alt="Al-Banna Electronics Company">
+        <img class="toplogo" src="/icons/logo.png?v=13" alt="Al-Banna Electronics Company">
         <div class="who"><div class="avatar">{{ initial }}</div><div class="nm"><b>{{ me.displayName }}</b><div class="sub2">{{ isOwner?'المالك':(me.jobTitle||'موظف') }}</div></div></div>
         <span style="flex:1"></span>
         <button class="icon-btn" @click="openNotifs" aria-label="الإشعارات"><svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg><span v-if="unread" class="dot">{{ unread>9?'9+':unread }}</span></button>
@@ -386,6 +392,14 @@
           <div class="set-row"><div><b>{{ me.displayName }}</b><div class="sub2" dir="ltr" style="text-align:right">@{{ me.username }}</div></div><span class="chip">{{ isOwner?'المالك':'موظف' }}</span></div>
           <div class="set-row"><span>الوضع الفاتح</span><button class="sw" :class="{on:light}" @click="toggleTheme" aria-label="الوضع الفاتح"></button></div>
           <div class="set-row"><span>صوت الإشعارات</span><button class="sw" :class="{on:soundOn}" @click="toggleSound" aria-label="الصوت"></button></div>
+          <div class="sub2" style="margin:10px 0 4px">نغمة الإشعار جوه التطبيق (بتتحفظ على الجهاز ده)</div>
+          <div v-for="t in TONES" :key="t.id" class="set-row">
+            <span :style="tone===t.id?'font-weight:700':''">{{ t.n }}</span>
+            <span style="display:flex;gap:8px;align-items:center">
+              <button class="btn sm ghost" @click="playTone(t.id)"><svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg>استمع</button>
+              <button class="sw" :class="{on:tone===t.id}" @click="setTone(t.id)" :aria-label="t.n"></button>
+            </span>
+          </div>
         </div>
         <h3 class="sec">الأمان</h3>
         <div class="glass card">
@@ -398,7 +412,8 @@
           <div class="set-row"><span>إشعارات الخلفية على الموبايل</span><button class="btn sm ghost" @click="enablePush"><svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg>تفعيل</button></div>
           <div class="set-row"><span>اختبار الإشعارات</span><button class="btn sm ghost" @click="pushTest"><svg class="ic" viewBox="0 0 24 24" v-html="I.bell"></svg>جرّب إشعار</button></div>
           <p v-if="pushState" class="hint">{{ pushState }}</p>
-          <p class="hint">صوت الإشعار جوه التطبيق بيشتغل بعد أول لمسة للتطبيق (شرط من المتصفح). والإشعار والتطبيق مقفول بيجي من نظام الموبايل، فصوته بيتبع إعدادات الإشعارات في الموبايل.</p>
+          <p class="hint">النغمة اللي فوق بتشتغل والتطبيق مفتوح (بعد أول لمسة — شرط من المتصفح). أما إشعار الخلفية والتطبيق مقفول فصوته بيتحكم فيه نظام أندرويد نفسه، ومفيش تطبيق يقدر يفرض صوته عليه. لو الإشعار بيوصل من غير صوت، فعّل الصوت من إعدادات إشعارات التطبيق في الموبايل:</p>
+          <div class="set-row"><span>إعدادات إشعارات التطبيق في الموبايل</span><a class="btn sm ghost" href="intent:#Intent;action=android.settings.APP_NOTIFICATION_SETTINGS;S.android.provider.extra.APP_PACKAGE=com.elbanna.app;end">افتح الإعدادات</a></div>
         </div>
         <h3 class="sec">تغيير كلمة المرور</h3>
         <form class="glass card" @submit.prevent="changePw" autocomplete="off">
@@ -678,10 +693,10 @@
     <div v-if="toast" class="toast">{{ toast }}</div>
   </div>
 </div>
-<script src="/vendor/vue.global.prod.js?v=12"></script>
-<script src="/vendor/qrcode.js?v=12"></script>
-<script src="/vendor/simplewebauthn.js?v=12"></script>
-<script src="/icons.js?v=12"></script>
-<script src="/app.js?v=12"></script>
+<script src="/vendor/vue.global.prod.js?v=13"></script>
+<script src="/vendor/qrcode.js?v=13"></script>
+<script src="/vendor/simplewebauthn.js?v=13"></script>
+<script src="/icons.js?v=13"></script>
+<script src="/app.js?v=13"></script>
 </body>
 </html>

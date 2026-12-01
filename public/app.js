@@ -24,6 +24,26 @@ const writeQ = (q) => { try { localStorage.setItem(OQ, JSON.stringify(q)); } cat
 const swaReg = (o) => SimpleWebAuthnBrowser.startRegistration(o).catch((e) => (e && e.name === 'TypeError' ? SimpleWebAuthnBrowser.startRegistration({ optionsJSON: o }) : Promise.reject(e)));
 const swaAuth = (o) => SimpleWebAuthnBrowser.startAuthentication(o).catch((e) => (e && e.name === 'TypeError' ? SimpleWebAuthnBrowser.startAuthentication({ optionsJSON: o }) : Promise.reject(e)));
 const net = reactive({ online: navigator.onLine !== false, pending: readQ().length, syncing: false, queuedAt: 0, cached: false });
+// ---------- in-app update prompt ----------
+// The TWA appends its own version as ?apk=X.Y when it launches. When /version.json names a
+// newer APK than the one running, the app offers an Update button so no link is sent by hand.
+const upd = ref(null);
+const apkVer = (() => { try { const q = new URLSearchParams(location.search).get('apk'); if (q && /^[0-9]+(\.[0-9]+)*$/.test(q)) localStorage.apkVer = q; } catch (e) { } return localStorage.apkVer || ''; })();
+const verNewer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
+// A TWA that cannot report its version (older APKs) still gets the prompt: Chrome marks the
+// first page it opens for the app with an android-app referrer, which we remember here.
+try { if ((document.referrer || '').startsWith('android-app://')) localStorage.isTwa = '1'; } catch (e) { }
+const checkUpdate = async () => {
+  if (!apkVer && localStorage.isTwa !== '1') return;
+  try {
+    const v = await (await fetch('/version.json', { cache: 'no-store' })).json();
+    if (v && v.apk && v.url && (!apkVer || verNewer(v.apk, apkVer)) && localStorage.updDismissed !== v.apk) upd.value = v;
+  } catch (e) { }
+};
+const dismissUpdate = () => { if (upd.value) { try { localStorage.updDismissed = upd.value.apk; } catch (e) { } upd.value = null; } };
+const doUpdate = () => { if (upd.value && upd.value.url) window.location.href = upd.value.url; };
+// ---------- notification tones (in-app) ----------
+const TONES = [{ id: 'chime', n: 'جرس' }, { id: 'bell', n: 'رنين' }, { id: 'pop', n: 'خفيفة' }, { id: 'soft', n: 'هادئة' }, { id: 'alert', n: 'تنبيه قوي' }];
 const isQueued = () => Date.now() - net.queuedAt < 1800;
 async function api(path, o = {}) {
   const method = o.method || 'GET';
@@ -156,12 +176,13 @@ createApp({
     const unlockAudio = () => {
       try { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) { }
     };
+    const tone = ref(localStorage.notifTone || 'chime');
+    const playTone = (id) => { try { const a = new Audio('/sounds/' + (id || tone.value) + '.wav?v=13'); a.play().catch(() => { }); } catch (e) { } };
+    const setTone = (id) => { tone.value = id; try { localStorage.notifTone = id; } catch (e) { } playTone(id); };
     const beep = () => {
       if (!soundOn.value) return;
       unlockAudio();
-      try { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'sine'; o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
-        g.gain.setValueAtTime(0.0001, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.25, audioCtx.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.5); o.start(); o.stop(audioCtx.currentTime + 0.5);
-        setTimeout(() => { try { const o2 = audioCtx.createOscillator(), g2 = audioCtx.createGain(); o2.frequency.value = 1320; o2.connect(g2); g2.connect(audioCtx.destination); g2.gain.setValueAtTime(0.2, audioCtx.currentTime); g2.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.4); o2.start(); o2.stop(audioCtx.currentTime + 0.4); } catch (e) { /* */ } }, 180); } catch (e) { /* no audio */ }
+      playTone();
       if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
     };
     const toggleSound = () => { soundOn.value = !soundOn.value; localStorage.sound = soundOn.value ? 'on' : 'off'; if (soundOn.value) beep(); };
@@ -200,10 +221,37 @@ createApp({
       settings: async () => { D.passkeys = (await api('/me/passkeys')).passkeys; if (isOwner.value) D.settings = (await api('/settings')).settings; },
     };
     const load = async (k) => { try { if (L[k]) await L[k](); } catch (e) { guard(e); } };
-    const go = async (p) => { page.value = p; menu.value = false; window.scrollTo(0, 0); if (!D.meta) api('/meta').then((m) => { D.meta = m; }).catch(() => {}); await load(p); };
+    // ---------- Android back button: walk the app step by step, exit only from home ----------
+    // Every page, sheet, drawer and panel pushes a history entry; Back unwinds them one at a time.
+    const navStack = [];
+    let ignorePops = 0;
+    const basePage = () => (mode.value === 'cus' ? 'cushome' : 'home');
+    const uiPush = (kind) => { navStack.push(kind); try { history.pushState({ elb: navStack.length }, ''); } catch (e) { } };
+    const uiClose = (kind) => {
+      const i = navStack.lastIndexOf(kind);
+      if (i < 0) return;
+      navStack.splice(i, 1);
+      if (i === navStack.length) { ignorePops++; try { history.back(); } catch (e) { } }
+    };
+    window.addEventListener('popstate', () => {
+      if (ignorePops > 0) { ignorePops--; return; }
+      const top = navStack[navStack.length - 1];
+      if (!top || view.value !== 'app') return;
+      navStack.pop();
+      if (top === 'sheet') S.name = null;
+      else if (top === 'menu') menu.value = false;
+      else if (top === 'notifs') notifs.show = false;
+      else if (top === 'print') printDoc.value = null;
+      else if (top.startsWith('page:')) { const prev = [...navStack].reverse().find((x) => x.startsWith('page:')); go(prev ? prev.slice(5) : basePage(), true); }
+    });
+    const go = async (p, fromBack) => { if (!fromBack && page.value !== p) uiPush('page:' + p); page.value = p; menu.value = false; window.scrollTo(0, 0); if (!D.meta) api('/meta').then((m) => { D.meta = m; }).catch(() => {}); await load(p); };
+    watch(menu, (v) => { v ? uiPush('menu') : uiClose('menu'); });
+    watch(() => S.name, (v, o) => { if (v && !o) uiPush('sheet'); else if (!v && o) uiClose('sheet'); });
+    watch(() => notifs.show, (v) => { v ? uiPush('notifs') : uiClose('notifs'); });
+    watch(printDoc, (v) => { v ? uiPush('print') : uiClose('print'); });
     const setMode = (m) => { mode.value = m; localStorage.mode = m; go(m === 'emp' ? 'home' : 'cushome'); };
     const enter = async (u) => {
-      me.value = u; view.value = 'app'; lastUnread = -1; notice.value = '';
+      navStack.length = 0; me.value = u; view.value = 'app'; lastUnread = -1; notice.value = '';
       if (mode.value === 'cus' && !hasCus.value) mode.value = 'emp';
       page.value = mode.value === 'emp' ? 'home' : 'cushome';
       api('/meta').then((m) => { D.meta = m; }).catch(() => {});
@@ -214,12 +262,13 @@ createApp({
       lastAct = Date.now(); clearInterval(idleTimer); idleTimer = setInterval(idleCheck, 15000);
     };
     const idleCheck = () => { const lim = (me.value.idleMinutes || 10) * 60000; if (view.value === 'app' && Date.now() - lastAct > lim) { notice.value = ERR.idle_timeout; api('/auth/logout', { method: 'POST', noQueue: true }).catch(() => {}); toLogin(); } };
-    const toLogin = () => { clearInterval(timer); clearInterval(idleTimer); me.value = {}; home.value = null; menu.value = false; S.name = null; notifs.show = false; printDoc.value = null; f.username = f.password = ''; view.value = 'login'; };
+    const toLogin = () => { clearInterval(timer); clearInterval(idleTimer); navStack.length = 0; me.value = {}; home.value = null; menu.value = false; S.name = null; notifs.show = false; printDoc.value = null; f.username = f.password = ''; view.value = 'login'; };
     const actPing = () => { lastAct = Date.now(); };
     ['click', 'keydown', 'touchstart', 'scroll'].forEach((ev) => window.addEventListener(ev, actPing, { passive: true }));
 
     // ---------- auth ----------
     const boot = async () => {
+      checkUpdate();
       if (location.pathname.startsWith('/t/')) { view.value = 'track'; try { D.track = await api('/track/' + location.pathname.split('/')[2]); } catch (e) { D.track = { error: true }; } return; }
       api('/auth/passkey/exists', { noQueue: true }).then((r) => { hasPk.value = !!r.exists && !!window.SimpleWebAuthnBrowser; }).catch(() => { });
       try { const d = await api('/auth/me'); const c = offlineCred(); if (c && c.user && c.user.id === d.user.id) { c.at = Date.now(); localStorage.setItem(OC, JSON.stringify(c)); } await enter(d.user); return; } catch (e) { if (e.message === 'idle_timeout') notice.value = ERR.idle_timeout; }
@@ -280,7 +329,7 @@ createApp({
         say(nm === 'NotAllowedError' ? 'تم إلغاء التحقق بالبصمة'
           : nm === 'SecurityError' ? 'الجهاز مش مسموح له يستخدم البصمة هنا. جرّب تفتح الموقع من Chrome'
           : nm === 'InvalidStateError' ? 'البصمة متسجلة قبل كده على الجهاز ده'
-          : (e && e.status ? msg(e) : 'تعذر تفعيل البصمة على الجهاز ده'));
+          : (e && e.status ? msg(e) : 'تعذر تفعيل البصمة على الجهاز ده' + (nm ? ' (كود: ' + nm + ')' : '') + '. لو المشكلة مستمرة: افتح نفس الموقع من متصفح Chrome وسجل دخولك وفعّل البصمة من الإعدادات — نفس البصمة هتشتغل في التطبيق'));
       }
       busy.value = false;
     };
@@ -445,7 +494,7 @@ createApp({
       setInterval(() => { net.online = navigator.onLine; }, 5000);
     });
     const doPrint = () => window.print();
-    return { I, doPrint, view, page, mode, menu, busy, err, show, toast, light, me, home, unread, notice, f, pw, D, Q, S, notifs, printDoc, soundOn, pushState, net, flushQ, bioOk, pushTest, canOffline, isOwner, can, vis, hasCus, bottom, side, moreList, pageTitle, initial,
+    return { I, doPrint, view, page, mode, menu, busy, err, show, toast, light, me, home, unread, notice, f, pw, D, Q, S, notifs, printDoc, soundOn, pushState, net, flushQ, bioOk, pushTest, canOffline, upd, doUpdate, dismissUpdate, TONES, tone, playTone, setTone, isOwner, can, vis, hasCus, bottom, side, moreList, pageTitle, initial,
       fmtTime, fmtDT, fmtD, mins, stColor, M, LEAVE, ST, CAT, RST, BRANDS, trkSteps, trkNow, PARTS_SUGGEST, catKeys, hasPk,
       go, setMode, doLogin, doSetup, logout, toggleTheme, passkeyLogin, addPasskey, delPasskey, changePw, setIdle, toggleSound, enablePush, beep,
       open, close, openEmp, togglePerm, saveEmp, toggleActive, resetPw, revoke, saveWorkplace, punch, openLeave, saveLeave, openAdv, saveAdv, decide, openReport, saveReport,

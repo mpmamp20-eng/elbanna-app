@@ -9,7 +9,7 @@ app.set('trust proxy', 1);
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'same-origin'); next(); });
-app.get('/api/health', (req, res) => res.json({ ok: true, app: 'elbanna', v: 12, push: require('./lib/push').enabled }));
+app.get('/api/health', (req, res) => res.json({ ok: true, app: 'elbanna', v: 13, push: require('./lib/push').enabled }));
 const sec = require('./routes/security');
 const shop = require('./routes/shop');
 app.use('/api/auth', sec.pub);
